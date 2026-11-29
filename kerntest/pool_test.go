@@ -103,3 +103,71 @@ func TestAWriterThatDoesNotMeetAnExpectationFailsItsOwnTest(t *testing.T) {
 		t.Errorf("a counter that counts nothing met numbers stand: %v", err)
 	}
 }
+
+// gate is an I/O component whose verb post asks its own request port check
+// before it answers, and whose start records the mode its config names.
+func gate(modes *[]string) *index.Component {
+	check := index.Request[string, bool]("check", "Checks a line.")
+	return index.Declare("gate", "Posts checked lines.", index.IO(), check,
+		index.Config("mode", "plain", "How it starts."),
+		index.Inlet(func(_ string, read index.Reader, _ index.Commit) error {
+			*modes = append(*modes, read(index.ConfigPrefix+"mode").(string))
+			return nil
+		}),
+		index.Verb("post", "Posts a line its check passes.", func(ctx context.Context, line string) (int, error) {
+			ok, err := check.Within(ctx, line)
+			if err != nil {
+				return 0, err
+			}
+			if !ok {
+				return 0, errors.New("the check refuses it")
+			}
+			return len(line), nil
+		}),
+	)
+}
+
+// A served verb asks its own request ports of the fake's answers, and a
+// given in Starts starts the module its own way in place of Start: once
+// each, so a module that starts once meets it.
+func TestAModuleMeetsAVerbThatAsksAndAGivenThatStartsItsOwnWay(t *testing.T) {
+	t.Parallel()
+	var modes []string
+	start := func(mode string) kerntest.Setup {
+		return func(f *kerntest.Fake) error {
+			if err := f.Answer("check", func(req any) (any, error) { return req.(string) != "", nil }); err != nil {
+				return err
+			}
+			if err := f.Config("mode", mode); err != nil {
+				return err
+			}
+			return f.Start("gate")
+		}
+	}
+	m := kerntest.Module{Component: gate(&modes), File: writeFile(t, "gate.expect.toml", "[[claim]]\nname = \"lines.post\"\nverb = \"post\"\n"),
+		Start: start("plain"), Starts: map[string]kerntest.Setup{"started loud": start("loud")}}
+	reader := writeFile(t, "poster.expect.toml", `
+[[expect]]
+name = "lines.post"
+request = "post"
+ask = "abc"
+answer = 3
+
+[[expect]]
+name = "lines.post"
+request = "post"
+given = "started loud"
+ask = ""
+refused = true
+`)
+	pool, err := kerntest.ReadPool(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Meet(pool); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(modes, " ") != "plain loud" {
+		t.Fatalf("the module started %q, want plain then loud, once each", modes)
+	}
+}

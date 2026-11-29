@@ -275,3 +275,70 @@ var Replies = index.Declare("replies", "Reads the comments of issues.",
 		}, nil
 	}),
 )
+
+// The filer's request ports, which ask a tracker's write verbs by their
+// named JSON shapes alone: file an issue, comment on one, and run one tool
+// call of the session's (filer.expect.toml).
+var (
+	FileIssue = index.JSONRequest("file", "Files an issue from a filled template.", "github.issue-create", "github.written")
+	Remark    = index.JSONRequest("remark", "Comments on an issue from a filled template.", "github.issue-comment", "github.written")
+	RunTool   = index.JSONRequest("run", "Runs one tool call of the session's.", "github.step", "github.step-answer")
+)
+
+// Filer writes to an outside tracker through its write verbs alone, as an
+// application's port does: what it asks and what it relies on of each answer
+// is all it knows of the component that answers (filer.expect.toml).
+var Filer = index.Declare("filer", "Files issues and comments.",
+	FileIssue, Remark, RunTool,
+	index.Command(index.CommandDecl{
+		Name: "filer file", Usage: "filer file OWNER REPO TITLE", Summary: "File an issue.",
+		Help: "Files an issue of the template report titled TITLE and says its link.", Group: "Fixtures", Class: index.Batch,
+	}, func(_ struct{}, args []string) (index.Result, error) {
+		if len(args) != 3 {
+			return index.Result{}, fmt.Errorf("filer file takes an owner, a repository and a title")
+		}
+		filled := map[string]any{"template": "report", "title": args[2], "document": "a document"}
+		ask := map[string]any{"owner": args[0], "repo": args[1], "filled": filled}
+		return index.Result{Requests: []index.Ask{FileIssue.Ask(ask)}, Then: func(answers []any) (index.Result, error) {
+			w, _ := answers[0].(map[string]any)
+			return index.Result{Text: fmt.Sprintf("filed %v#%v: %v", w["repo"], w["number"], w["url"])}, nil
+		}}, nil
+	}),
+	index.Command(index.CommandDecl{
+		Name: "filer remark", Usage: "filer remark OWNER REPO NUMBER", Summary: "Comment on an issue.",
+		Help: "Comments on the issue from the template note and says the comment's link.", Group: "Fixtures", Class: index.Batch,
+	}, func(_ struct{}, args []string) (index.Result, error) {
+		if len(args) != 3 {
+			return index.Result{}, fmt.Errorf("filer remark takes an owner, a repository and a number")
+		}
+		n, err := strconv.Atoi(args[2])
+		if err != nil {
+			return index.Result{}, fmt.Errorf("filer remark: %q is no number", args[2])
+		}
+		filled := map[string]any{"template": "note", "document": "a comment"}
+		ask := map[string]any{"owner": args[0], "repo": args[1], "number": n, "filled": filled}
+		return index.Result{Requests: []index.Ask{Remark.Ask(ask)}, Then: func(answers []any) (index.Result, error) {
+			w, _ := answers[0].(map[string]any)
+			return index.Result{Text: fmt.Sprintf("commented on %v#%v: %v", w["repo"], w["number"], w["url"])}, nil
+		}}, nil
+	}),
+	index.Command(index.CommandDecl{
+		Name: "filer read", Usage: "filer read OWNER REPO NUMBER", Summary: "Read an issue through the session's tool.",
+		Help: "Runs the session's issue_read on the issue and says its title.", Group: "Fixtures", Class: index.Batch,
+	}, func(_ struct{}, args []string) (index.Result, error) {
+		if len(args) != 3 {
+			return index.Result{}, fmt.Errorf("filer read takes an owner, a repository and a number")
+		}
+		n, err := strconv.Atoi(args[2])
+		if err != nil {
+			return index.Result{}, fmt.Errorf("filer read: %q is no number", args[2])
+		}
+		input := map[string]any{"method": "get", "owner": args[0], "repo": args[1], "issue_number": n}
+		ask := map[string]any{"tool": "issue_read", "input": input, "note": "read the issue"}
+		return index.Result{Requests: []index.Ask{RunTool.Ask(ask)}, Then: func(answers []any) (index.Result, error) {
+			a, _ := answers[0].(map[string]any)
+			data, _ := a["data"].(map[string]any)
+			return index.Result{Text: fmt.Sprintf("%v read: %v", a["tool"], data["title"])}, nil
+		}}, nil
+	}),
+)

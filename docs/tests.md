@@ -116,6 +116,10 @@ writes = true                # optional: the verb writes to the outside thing; n
   pooled under the names it claims, each in a fake of its own. It runs the setup its test gives for
   that expectation's given, then reads the claimed output (derived where it is a derivation) or
   serves the ask on the claimed verb. `kern.pool.Module(...).meet(pool)` is the same in Python.
+  A verb it serves asks its own request ports of the answers `Fake.Answer` set, and a given in
+  `Module.Starts` starts the module its own way in place of `Start`, for a module that starts once
+  and meets that given reached otherwise; `Fake.Hear` hands the started instance a host's event,
+  and `Fake.OnWrite` tells each write it commits.
 - **The completeness check**, `kerntest.Check(wiring, modules...)` and `kern.pool.check`, runs over
   the components a wiring's switched-on instances load. Every expectation of a loaded component is
   claimed by exactly one loaded component and met by it, else it fails with `unclaimed`, `claimed
@@ -189,12 +193,14 @@ world.
   required check, so its failure blocks no unrelated work: it opens an issue, `hot test failed`,
   or comments on the one still open. A change to an I/O module runs its hot test and commits the
   recordings it writes.
-- **The worked example.** The GitHub component claims `github.issues`, `github.comments` and its
-  read verbs (`components/github/expect.toml`, `hot_test.go`). The watcher fixture
+- **The worked example.** The GitHub component claims `github.issues`, `github.comments`, its read verbs
+  and its write verbs (`components/github/expect.toml`, `hot_test.go`). The watcher fixture
   (`index/fixture/watcher.expect.toml`) expects `github.issue` and `github.issues`, and its test
   is answered from the real recordings beside it. The replies fixture
   (`index/fixture/replies.expect.toml`) expects `github.comment-list` and `github.comments`: an
-  issue's comments read through the names alone.
+  issue's comments read through the names alone. The filer fixture (`index/fixture/filer.expect.toml`)
+  expects the writes, `github.issue-create`, `github.issue-comment` and `github.step`, which the
+  normal suite meets against the fake REST server and the hot test skips.
 
 ## Pending expectations
 

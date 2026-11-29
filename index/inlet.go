@@ -99,6 +99,17 @@ func (c *Component) Guard(instance, event string, payload []byte) string {
 	return c.guards(instance, event, payload)
 }
 
+// Hear hands a host's event to one instance of the component, as the
+// index's Hear does, and answers what it refused: a fake core hands an I/O
+// component a session's event so. A component that hears no events hears
+// nothing.
+func (c *Component) Hear(instance, event string, payload []byte) error {
+	if c.hears == nil {
+		return nil
+	}
+	return c.hears(instance, event, payload)
+}
+
 // inlets hands each switched-on instance whose component declares an inlet its commit.
 func (ix *Index) inlets() error {
 	var errs []error

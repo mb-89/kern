@@ -38,6 +38,10 @@ type Fake struct {
 	seeded   map[string]any
 	out      map[string]any
 	answers  map[string]Answerer
+	// instance is the instance the fake last started, which hears the host's
+	// events; watchers are told each write it commits.
+	instance string
+	watchers []func(index.Write)
 	asked    []index.Ask
 	lines    []string
 	// expect, where set, answers the inputs and requests: the component's
@@ -249,12 +253,14 @@ func (f *Fake) Answer(port string, a Answerer) error {
 // it reads the fake's config, and what it commits joins the fake's outputs,
 // held to its declaration. An I/O module's setup starts it so.
 func (f *Fake) Start(instance string) error {
+	f.mu.Lock()
+	f.instance = instance
+	f.mu.Unlock()
 	return f.c.Start(instance, f.read, func(writes ...index.Write) error {
 		if err := f.c.CheckWrites(writes); err != nil {
 			return err
 		}
 		f.mu.Lock()
-		defer f.mu.Unlock()
 		for _, w := range writes {
 			if w.Gone {
 				delete(f.out, at(w.Port, w.Key))
@@ -262,8 +268,39 @@ func (f *Fake) Start(instance string) error {
 			}
 			f.out[at(w.Port, w.Key)] = w.Value
 		}
+		watchers := append([]func(index.Write){}, f.watchers...)
+		f.mu.Unlock()
+		for _, w := range writes {
+			for _, fn := range watchers {
+				fn(w)
+			}
+		}
 		return nil
 	})
+}
+
+// OnWrite tells fn each write the started component commits, once it holds
+// it, in the order committed: an I/O module's setup answers what its
+// component asks of the outside on it, such as a step the GitHub component's
+// relay stands in its outbox. fn runs in the commit, so it may Hear, Out
+// and Call, and a commit it makes is told too.
+func (f *Fake) OnWrite(fn func(index.Write)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.watchers = append(f.watchers, fn)
+}
+
+// Hear hands a host's event, such as a session's PostToolUse, to the
+// instance the fake started, as the core's hook does, and answers what it
+// refused.
+func (f *Fake) Hear(event string, payload []byte) error {
+	f.mu.Lock()
+	instance := f.instance
+	f.mu.Unlock()
+	if instance == "" {
+		return fmt.Errorf("component %s hears no event before it is started (Fake.Start)", f.c.Name())
+	}
+	return f.c.Hear(instance, event, payload)
 }
 
 // React runs the component's reaction for instance on the fake's inputs as
@@ -317,9 +354,29 @@ func (f *Fake) Begin(name string, say func(line string), args ...string) *Runnin
 
 // BeginServe serves one request on a verb of the component, an I/O
 // component's, in its own goroutine, handing the verb the call's context, so
-// a verb that waits lets go once the call is given up.
+// a verb that waits lets go once the call is given up. A request the verb
+// asks on its component's own request ports is answered as a command's is
+// (Answer, or the expectation file).
 func (f *Fake) BeginServe(verb string, req any) *Running {
-	return begin(func(ctx context.Context) (any, error) { return f.c.Serve(ctx, verb, req) })
+	return begin(func(ctx context.Context) (any, error) {
+		return f.c.Serve(index.Asking(ctx, func(port string, v any) (any, error) {
+			r, ok := f.requests[port]
+			switch {
+			case !ok:
+				return nil, fmt.Errorf("component %s has no request port %q", f.c.Name(), port)
+			case !index.Fits(v, r.Req):
+				return nil, fmt.Errorf("component %s: request port %s sends %s, not %T", f.c.Name(), port, r.Req, v)
+			}
+			a := index.Ask{Port: port, Value: v}
+			ans, err := f.answerWithin(ctx, a)
+			if err == nil {
+				f.mu.Lock()
+				f.asked = append(f.asked, a)
+				f.mu.Unlock()
+			}
+			return ans, err
+		}), verb, req)
+	})
 }
 
 func begin(run func(context.Context) (any, error)) *Running {

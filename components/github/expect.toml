@@ -57,3 +57,22 @@ verb = "pull-list"
 [[claim]]
 name = "github.open-list"
 verb = "open-list"
+
+# The write verbs, whose readers' expectations the normal suite meets against the fake REST server
+# and the fake session's tool answers; writes = true, so the hot test never meets them and no hot
+# run writes to GitHub.
+
+[[claim]]
+name = "github.issue-create"
+verb = "issue-create"
+writes = true
+
+[[claim]]
+name = "github.issue-comment"
+verb = "issue-comment"
+writes = true
+
+[[claim]]
+name = "github.step"
+verb = "step"
+writes = true
