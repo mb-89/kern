@@ -266,8 +266,12 @@ anything:
 KERN_HOT=1 go test -count=1 -run '^TestHot$' ./components/github/
 ```
 
-It reads the checkout's home from its origin and the token the component finds
-(`KERN_HOT_GITHUB_API` names another API). A reader's ask names the owner `owner` and the
+It reads the checkout's home from its origin and reaches GitHub through the backend
+`KERN_HOT_BACKEND` names (`KERN_HOT_GITHUB_API` names another API): `token`, with the token the
+component finds; `proxy`, through the environment's HTTPS proxy with no token of its own, the proxy
+adding the credentials; and `auto`, also where it is unset, the token where one is found outside a
+cloud session, else the proxy. So the same command runs in a cloud session, whose `GH_TOKEN` is a
+stand-in GitHub refuses, without an edit. A reader's ask names the owner `owner` and the
 repository `repo`, which the hot test asks as the home's; every answer is written back with the
 home as `owner/repo` and `owner.repo`, so no recording names it. The given `issue 1 is read` reads
 the home's issue 1. The normal suite meets a write's expectation with the application's template

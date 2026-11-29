@@ -157,7 +157,8 @@ hand-written answers for outside services were not picked, since nothing checks 
 world.
 
 - **One command runs it.** `KERN_HOT=1 go test -count=1 -run '^TestHot$' ./components/github/`
-  is the GitHub component's. `kerntest.Hot{Name, Module, Ask, Answer}.Record(pool)` meets the pool
+  is the GitHub component's, with a token or, in a cloud session, through its HTTPS proxy
+  (`KERN_HOT_BACKEND`, components/github/README.md). `kerntest.Hot{Name, Module, Ask, Answer}.Record(pool)` meets the pool
   of every expectation file in the checkout (`kerntest.ExpectationFiles`). The module's `Start`
   sets each fresh fake up against the real service and starts it (`Fake.Start` runs its inlet),
   and `Fresh` makes it a component of its own each time. Without `KERN_HOT` the test is skipped,
