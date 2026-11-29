@@ -343,7 +343,7 @@ func TestTheNotesNameWhatTheLandingCarries(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, Settings), []byte("version = \"4.5.0\"\ndownload = \"releases/download/v{version}\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	platforms := "kern 4.5.0, for linux, darwin and windows on amd64 and arm64. Verify with sha256sum -c SHA256SUMS (README.md \"Release\").\n"
+	platforms := "kern 4.5.0, for linux, darwin and windows on amd64 and arm64. Verify with sha256sum -c SHA256SUMS (docs/release.md \"Release\").\n"
 	for _, tc := range []struct{ landing, want string }{
 		{"Integrate guidance-session-record: A session's guidance record lives in kern as the name family `session/<id>/guidance`.\n\nThe body.",
 			platforms + "\nA session's guidance record lives in kern as the name family `session/<id>/guidance`.\n"},
@@ -357,5 +357,23 @@ func TestTheNotesNameWhatTheLandingCarries(t *testing.T) {
 		if out.String() != tc.want {
 			t.Errorf("notes for the landing %q print %q, and want %q", tc.landing, out.String(), tc.want)
 		}
+	}
+}
+
+// The notes' first line points to the section that says how a release is
+// verified, where it lives: docs/release.md "Release", which holds `sha256sum -c`.
+func TestTheNotesPointToTheReleaseSection(t *testing.T) {
+	first, _, _ := strings.Cut(Notes(Release{Binary: "kern", Version: "4.5.0"}, ""), "\n")
+	if !strings.Contains(first, `(docs/release.md "Release")`) || strings.Contains(first, "README.md") {
+		t.Fatalf("the notes' first line %q names no docs/release.md \"Release\"", first)
+	}
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "release.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, ok := strings.Cut(string(doc), "\n## Release\n")
+	section, _, _ = strings.Cut(section, "\n## ")
+	if !ok || !strings.Contains(section, "sha256sum -c SHA256SUMS") {
+		t.Fatalf("docs/release.md holds no section \"Release\" that names sha256sum -c SHA256SUMS")
 	}
 }
