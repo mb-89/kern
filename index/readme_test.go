@@ -20,7 +20,7 @@ func TestTheComponentsPagesStepRowNamesTheFieldsOfAnAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	var row string
-	for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+	for _, line := range strings.Split(string(data), "\n") {
 		if strings.HasPrefix(line, "| `cmd.<i>.<command>` |") {
 			row = line
 		}
