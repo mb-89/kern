@@ -231,7 +231,9 @@ README "Forbid lists"): the command `gh`, the host `api.github.com`, and the imp
 
 ## Claims and its hot test
 
-`expect.toml` claims `github.issues` and the read verbs' requests, `github.issue`, `github.pull`,
+`expect.toml` claims the families `github.issues`, `github.pulls`, `github.checks`,
+`github.issue-lists` and `github.pull-lists`, which an application's derivations read whole, and
+the read verbs' requests, `github.issue`, `github.pull`,
 `github.check-runs`, `github.comment-list`, `github.issue-list`, `github.pull-list` and `github.open-list`; `step`,
 which only the relay runs, and the write verbs `issue-create` and `issue-comment`, whose hot test
 would write to GitHub, are claimed by none. `hot_test.go` meets every expectation the

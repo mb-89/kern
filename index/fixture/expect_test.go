@@ -130,6 +130,8 @@ component = "ledger"
 	tally := kerntest.Module{Component: fixture.Tally, File: "tally.expect.toml"}
 	clerk := kerntest.Module{Component: fixture.Clerk, File: "clerk.expect.toml"}
 	must(t, kerntest.Check(w, tally, counter(), clerk, ledger()))
+	// Every name the wiring shares is pooled: tally's numbers and the clerk's post.
+	must(t, kerntest.CheckShared(w, tally, counter(), clerk, ledger()))
 	// Without its counter, tally's expectations of numbers stand unclaimed.
 	w.Instances[1].Enabled = false
 	if err := kerntest.Check(w, tally, counter(), clerk, ledger()); err == nil || !strings.Contains(err.Error(), `unclaimed: name "numbers": no loaded component claims expect 1 (port numbers) of tally.expect.toml`) {

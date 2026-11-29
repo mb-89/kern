@@ -123,11 +123,21 @@ verb = "append"
   the claimers' own setups and never answers for a component itself. A component declared by its
   `component.toml` alone takes part as a reader. As a claimer it is met by its own language's
   tests, so a Go check cannot run it.
+- **The shared names**, `kerntest.SharedNames(wiring, components...)`, are derived from the
+  components' declarations and the wiring's wires, never listed by hand: each switched-on reader's
+  input bound to another switched-on instance's output, and each request port bound to another
+  instance's verb, as the index's catalog binds them (an input's `PortInfo.Writer`).
+  `kerntest.CheckShared(wiring, modules...)` is the completeness check over a complete wiring that
+  also refuses each shared name that is not pooled, as `unpooled`, naming the wire: the reader's
+  file states no expectation on the bound port or request port, or the writer's file claims no
+  name of it on the bound output or verb. So a reader cannot read a shared name its writer's test
+  never meets; an application holds its whole wiring to it.
 - **The worked example**, `index/fixture/expect_test.go`. tally (`tally.expect.toml`) and the clerk
   (`clerk.expect.toml`) are answered from their files. counter claims `numbers` and the ledger
   claims `lines.append`, and each meets the pool of the Go fixtures and of the sample Python
   component (`contract/fixture/tally/expect.toml`, tested in `python/tests/test_kern_sample.py`).
-  A wiring that loads them is complete, and one without counter leaves `numbers` unclaimed.
+  A wiring that loads them is complete, every name it shares is pooled (`CheckShared`), and one
+  without counter leaves `numbers` unclaimed.
   `kerntest/testdata/expect-cases.json` holds the Go and Python readers to the same refusals and
   matches.
 

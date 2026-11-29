@@ -1,0 +1,19 @@
+# What the clock claims (docs/tests.md "Expectations"): the names it writes that other components
+# read, such as the GitHub component's refresh counting its seconds. Its tests meet every
+# expectation pooled under them (clock_test.go).
+
+[[claim]]
+name = "clock.time"
+port = "time"
+
+[[claim]]
+name = "clock.second"
+port = "second"
+
+[[claim]]
+name = "clock.minute"
+port = "minute"
+
+[[claim]]
+name = "clock.hour"
+port = "hour"

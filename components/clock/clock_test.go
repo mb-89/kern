@@ -2,6 +2,7 @@ package clock_test
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"kern/v4/components/clock"
 	"kern/v4/index"
+	"kern/v4/kerntest"
 	"kern/v4/waiting"
 )
 
@@ -186,5 +188,26 @@ func TestTheRelayIsDueOncePerInterval(t *testing.T) {
 		if never.Due(count, 0) {
 			t.Fatalf("an interval of 0 is due at %d", count)
 		}
+	}
+}
+
+// The clock meets every expectation the checkout's readers pool under the
+// names it claims (expect.toml), each against a fresh clock that never moves:
+// a reader states what it relies on of the names it reads, and the clock's
+// test is where a change to them shows (docs/tests.md "Expectations").
+func TestTheClockMeetsThePooledExpectations(t *testing.T) {
+	t.Parallel()
+	all, err := kerntest.ExpectationFiles(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := kerntest.ReadPool(all...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := kerntest.Module{Component: clock.Component.Component, File: "expect.toml",
+		Fresh: func() *index.Component { return clock.New(clock.Options{Clock: &fake{now: time.Unix(0, 0)}}).Component }}
+	if err := m.Meet(p); err != nil {
+		t.Fatal(err)
 	}
 }
