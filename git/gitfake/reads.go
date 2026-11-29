@@ -449,19 +449,21 @@ func (f *Fake) show(c call) (string, *refusal) {
 
 // diff of two commits
 
-// pair is one path a diff of two commits names: its content before and after,
-// and where it was renamed, the path it had before.
+// pair is one path a diff of two commits names: its content before and
+// after, and where it was renamed, the path it had before and how similar the
+// two are, in percent.
 type pair struct {
 	old, new            string // path before and after; "" where the file is added or deleted
 	before, after       string
 	hasBefore, hasAfter bool
 	renamed             bool
+	similarity          int
 }
 
 func (p pair) status() string {
 	switch {
 	case p.renamed:
-		return "R100"
+		return fmt.Sprintf("R%03d", p.similarity)
 	case !p.hasBefore:
 		return "A"
 	case !p.hasAfter:
@@ -478,10 +480,9 @@ func (p pair) shown() string {
 	return p.old
 }
 
-// pairs answers what changed from tree a to tree b, sorted by path: a file
-// deleted whose content an added file has, unchanged, is a rename (R100) in
-// the added file's place unless renames is false. Git also pairs files of
-// similar content; the fake pairs only exact ones.
+// pairs answers what changed from tree a to tree b, sorted by path, a deleted
+// file paired with an added one as its rename in the added file's place
+// unless renames is false (renames).
 func pairs(a, b map[string]string, renames bool) []pair {
 	var changed []pair
 	var added, deleted []string
@@ -501,20 +502,17 @@ func pairs(a, b map[string]string, renames bool) []pair {
 	}
 	sort.Strings(added)
 	sort.Strings(deleted)
+	from := map[string]string{} // added -> deleted
+	score := map[string]int{}   // added -> similarity, git's score of 60000
+	if renames {
+		from, score = findRenames(a, b, deleted, added)
+	}
 	used := map[string]bool{}
 	for _, name := range added {
-		from := ""
-		if renames && b[name] != "" {
-			for _, gone := range deleted {
-				if !used[gone] && a[gone] == b[name] {
-					from = gone
-					break
-				}
-			}
-		}
-		if from != "" {
-			used[from] = true
-			changed = append(changed, pair{old: from, new: name, before: a[from], after: b[name], hasBefore: true, hasAfter: true, renamed: true})
+		if gone, ok := from[name]; ok {
+			used[gone] = true
+			changed = append(changed, pair{old: gone, new: name, before: a[gone], after: b[name], hasBefore: true,
+				hasAfter: true, renamed: true, similarity: score[name] * 100 / maxScore})
 			continue
 		}
 		changed = append(changed, pair{new: name, after: b[name], hasAfter: true})
@@ -526,6 +524,155 @@ func pairs(a, b map[string]string, renames bool) []pair {
 	}
 	sort.Slice(changed, func(i, j int) bool { return changed[i].shown() < changed[j].shown() })
 	return changed
+}
+
+// Rename detection, as git's diffcore-rename finds renames by default: a
+// score out of maxScore says how much of the larger file the other holds;
+// a pair scoring at least minimumScore (50%) is a rename.
+const (
+	maxScore     = 60000
+	minimumScore = 30000
+)
+
+// findRenames pairs added files with deleted ones in git's three passes:
+// equal content (the deleted file of the same base name first); then a
+// deleted and an added file each alone in its set with their base name,
+// scoring at least 75%; then the best scores left, each file paired once.
+// It answers each paired added file's deleted file and score.
+func findRenames(a, b map[string]string, deleted, added []string) (map[string]string, map[string]int) {
+	from, score := map[string]string{}, map[string]int{}
+	taken := map[string]bool{}
+	pairUp := func(dst, src string, s int) {
+		from[dst], score[dst], taken[src] = src, s, true
+	}
+	for _, dst := range added {
+		best := ""
+		for _, src := range deleted {
+			if !taken[src] && a[src] == b[dst] && (best == "" || path.Base(src) == path.Base(dst) && path.Base(best) != path.Base(dst)) {
+				best = src
+			}
+		}
+		if best != "" {
+			pairUp(dst, best, maxScore)
+		}
+	}
+	unique := func(names []string, skip func(string) bool) map[string]string {
+		count, one := map[string]int{}, map[string]string{}
+		for _, name := range names {
+			if !skip(name) {
+				count[path.Base(name)]++
+				one[path.Base(name)] = name
+			}
+		}
+		for base, n := range count {
+			if n != 1 {
+				delete(one, base)
+			}
+		}
+		return one
+	}
+	srcs := unique(deleted, func(n string) bool { return taken[n] })
+	dsts := unique(added, func(n string) bool { _, ok := from[n]; return ok })
+	for _, dst := range added {
+		src, ok := srcs[path.Base(dst)]
+		if !ok || dsts[path.Base(dst)] != dst {
+			continue
+		}
+		if s := similar(a[src], b[dst]); s >= minimumScore+(maxScore-minimumScore)/2 {
+			pairUp(dst, src, s)
+		}
+	}
+	type candidate struct {
+		dst, src string
+		score    int
+		sameName bool
+		dstOrder int
+		srcOrder int
+	}
+	better := func(x, y candidate) bool {
+		if x.score != y.score {
+			return x.score > y.score
+		}
+		if x.sameName != y.sameName {
+			return x.sameName
+		}
+		if x.dstOrder != y.dstOrder {
+			return x.dstOrder < y.dstOrder
+		}
+		return x.srcOrder < y.srcOrder
+	}
+	var all []candidate
+	for i, dst := range added {
+		if _, ok := from[dst]; ok {
+			continue
+		}
+		var mine []candidate
+		for j, src := range deleted {
+			if taken[src] {
+				continue
+			}
+			if s := similar(a[src], b[dst]); s >= minimumScore {
+				mine = append(mine, candidate{dst, src, s, path.Base(src) == path.Base(dst), i, j})
+			}
+		}
+		sort.Slice(mine, func(i, j int) bool { return better(mine[i], mine[j]) })
+		all = append(all, mine[:min(len(mine), 4)]...) // git keeps each added file's 4 best
+	}
+	sort.Slice(all, func(i, j int) bool { return better(all[i], all[j]) })
+	for _, c := range all {
+		if _, ok := from[c.dst]; ok || taken[c.src] {
+			continue
+		}
+		pairUp(c.dst, c.src, c.score)
+	}
+	return from, score
+}
+
+// similar answers git's score of how much of src dst holds: the bytes of
+// their spans in common (spans), over the larger file's size; 0 where their
+// sizes alone rule a rename out.
+func similar(src, dst string) int {
+	larger, smaller := max(len(src), len(dst)), min(len(src), len(dst))
+	if larger*(maxScore-minimumScore) < (larger-smaller)*maxScore || len(dst) == 0 {
+		return 0
+	}
+	have, want := spans(src), spans(dst)
+	copied := 0
+	for hash, n := range have {
+		copied += min(n, want[hash])
+	}
+	return int(int64(copied) * maxScore / int64(larger))
+}
+
+// spans answers the bytes of data in each span git's diffcore-delta hashes:
+// a span ends at a newline or after 64 bytes; in text, a CR before a LF is
+// not counted.
+func spans(data string) map[uint32]int {
+	const base = 107927
+	text := !binary(data)
+	out := map[uint32]int{}
+	var accum1, accum2 uint32
+	n := 0
+	for i := 0; i < len(data); i++ {
+		c := uint32(data[i])
+		if text && c == '\r' && i+1 < len(data) && data[i+1] == '\n' {
+			continue
+		}
+		old := accum1
+		accum1 = (accum1 << 7) ^ (accum2 >> 25)
+		accum2 = (accum2 << 7) ^ (old >> 25)
+		accum1 += c
+		n++
+		if n < 64 && c != '\n' {
+			continue
+		}
+		out[(accum1+accum2*0x61)%base] += n
+		n, accum1, accum2 = 0, 0, 0
+	}
+	if n > 0 {
+		out[(accum1+accum2*0x61)%base] += n
+	}
+	return out
 }
 
 // diffCommits: `diff [<options>] <a>..<b>`, `<a> <b>` or `<a>...<b>` (from
@@ -610,8 +757,11 @@ func patch(p pair, o diffOptions) string {
 		out.WriteString("deleted file mode 100644\n")
 		out.WriteString("index " + blobID(p.before)[:7] + "..0000000\n")
 	case p.renamed:
-		out.WriteString("similarity index 100%\nrename from " + quote(before) + "\nrename to " + quote(after) + "\n")
-		return out.String()
+		fmt.Fprintf(&out, "similarity index %d%%\nrename from %s\nrename to %s\n", p.similarity, quote(before), quote(after))
+		if p.before == p.after {
+			return out.String()
+		}
+		out.WriteString("index " + blobID(p.before)[:7] + ".." + blobID(p.after)[:7] + " 100644\n")
 	default:
 		out.WriteString("index " + blobID(p.before)[:7] + ".." + blobID(p.after)[:7] + " 100644\n")
 	}

@@ -773,3 +773,61 @@ func TestRevParseAnswersTheTreeAndTheCommonDir(t *testing.T) {
 		}
 	})
 }
+
+// diff of a range finds renames as git does: a file renamed with an edit is
+// a rename where enough of it stays (its similarity in percent, lines ending
+// CR LF counted without the CR), one rewritten is a deletion and an
+// addition, an empty file and a copy of a file that stays are renamed whole.
+func TestDiffOfARangeFindsRenamesAsGitDoes(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		var ten strings.Builder
+		for i := 1; i <= 10; i++ {
+			ten.WriteString("line number " + string(rune('0'+i%10)) + " of the test file\n")
+		}
+		root := d.project(map[string]string{
+			"t1.txt":   ten.String(),
+			"t2.txt":   "short 1\nshort 2\nshort 3\nshort 4\n",
+			"e1.txt":   "",
+			"dupA.txt": "same\n",
+			"dupB.txt": "same\n",
+			"crlf.txt": "alpha one\r\nalpha two\r\nalpha three\r\nalpha four\r\nalpha five\r\n",
+			"src/x.go": "moved line 1\nmoved line 2\nmoved line 3\nmoved line 4\nmoved line 5\nmoved line 6\n",
+		})
+		d.must(root, "tag", "before")
+		for _, gone := range []string{"t1.txt", "t2.txt", "e1.txt", "dupA.txt", "crlf.txt", "src/x.go"} {
+			if err := os.Remove(filepath.Join(root, filepath.FromSlash(gone))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, root, "r1.txt", strings.Replace(ten.String(), "number 3", "NUMBER 3", 1))
+		write(t, root, "r2.txt", "other 1\nother 2\nother 3\nshort 4\n")
+		write(t, root, "e2.txt", "")
+		write(t, root, "dupC.txt", "same\n")
+		write(t, root, "crlf2.txt", "alpha one\r\nalpha TWO\r\nalpha three\r\nalpha four\r\nalpha five\r\n")
+		write(t, root, "dst/x.go", "moved line 1\nmoved line 2\nmoved line 3\nmoved line 4\nmoved line 5\nmoved LINE 6\n")
+		d.must(root, "add", "-A")
+		d.must(root, append(identity, "commit", "-q", "-m", "renames")...)
+		status := "R074\tcrlf.txt\tcrlf2.txt\nR083\tsrc/x.go\tdst/x.go\nR100\tdupA.txt\tdupC.txt\nR100\te1.txt\te2.txt\n" +
+			"R090\tt1.txt\tr1.txt\nA\tr2.txt\nD\tt2.txt\n"
+		if got := d.must(root, "diff", "--name-status", "before..HEAD"); got != status {
+			t.Errorf("diff --name-status answers %q, want %q", got, status)
+		}
+		for _, part := range []string{
+			"diff --git a/t1.txt b/r1.txt\nsimilarity index 90%\nrename from t1.txt\nrename to r1.txt\nindex f2d2336..2e8bfe0 100644\n" +
+				"--- a/t1.txt\n+++ b/r1.txt\n@@ -3 +3 @@ line number 2 of the test file\n" +
+				"-line number 3 of the test file\n+line NUMBER 3 of the test file\n",
+			"diff --git a/crlf.txt b/crlf2.txt\nsimilarity index 74%\nrename from crlf.txt\nrename to crlf2.txt\nindex 00bd9d9..2a20b74 100644\n" +
+				"--- a/crlf.txt\n+++ b/crlf2.txt\n@@ -2 +2 @@ alpha one\n-alpha two\r\n+alpha TWO\r\n",
+			"diff --git a/e1.txt b/e2.txt\nsimilarity index 100%\nrename from e1.txt\nrename to e2.txt\ndiff --git",
+		} {
+			if got := d.must(root, "diff", "-U0", "before", "HEAD"); !strings.Contains(got, part) {
+				t.Errorf("diff -U0 answers\n%s\nwithout\n%s", got, part)
+			}
+		}
+		names := []string{"crlf.txt", "crlf2.txt", "dst/x.go", "dupA.txt", "dupC.txt", "e1.txt", "e2.txt", "r1.txt", "r2.txt",
+			"src/x.go", "t1.txt", "t2.txt"}
+		if got := split(d.must(root, "diff", "--name-only", "--no-renames", "before..HEAD")); !reflect.DeepEqual(got, names) {
+			t.Errorf("diff --name-only --no-renames names %v, want %v", got, names)
+		}
+	})
+}
