@@ -371,7 +371,9 @@ func TestTheNotesPointToTheReleaseSection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, ok := strings.Cut(string(doc), "\n## Release\n")
+	// Each line read without a trailing \r: the Windows leg checks the page out with CRLF.
+	text := strings.ReplaceAll(string(doc), "\r\n", "\n")
+	_, section, ok := strings.Cut(text, "\n## Release\n")
 	section, _, _ = strings.Cut(section, "\n## ")
 	if !ok || !strings.Contains(section, "sha256sum -c SHA256SUMS") {
 		t.Fatalf("docs/release.md holds no section \"Release\" that names sha256sum -c SHA256SUMS")
