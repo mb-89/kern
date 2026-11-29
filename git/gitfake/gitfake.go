@@ -708,6 +708,7 @@ func (f *Fake) diff(c call) (string, *refusal) {
 	return lines(changed), nil
 }
 
+// lines answers the names, sorted, one a line, each quoted as git quotes it (quote).
 func lines(set map[string]bool) string {
 	var names []string
 	for name := range set {
@@ -716,7 +717,7 @@ func lines(set map[string]bool) string {
 	sort.Strings(names)
 	var out strings.Builder
 	for _, name := range names {
-		out.WriteString(name + "\n")
+		out.WriteString(quote(name) + "\n")
 	}
 	return out.String()
 }

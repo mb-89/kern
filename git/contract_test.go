@@ -211,7 +211,8 @@ func TestDiffAgainstATagNamesTheTrackedFilesChangedSince(t *testing.T) {
 
 // ls-files --others --exclude-standard names the files under the folder git
 // neither tracks nor the root .gitignore ignores: relative to the folder, or
-// from the root with --full-name, narrowed by a path after --.
+// from the root with --full-name, narrowed by a path after --; a name beyond
+// ASCII quoted.
 func TestLsFilesOthersNamesTheUntrackedFilesNotIgnored(t *testing.T) {
 	contract(t, func(t *testing.T, d door) {
 		root := d.project(map[string]string{".gitignore": "build/\n*.log\n", "scripts/tracked.py": "print(1)\n"})
@@ -219,12 +220,13 @@ func TestLsFilesOthersNamesTheUntrackedFilesNotIgnored(t *testing.T) {
 		write(t, root, "scripts/run.log", "x\n")
 		write(t, root, "build/out.py", "x\n")
 		write(t, root, "other/x.py", "x\n")
+		write(t, root, "other/ü.py", "x\n")
 		cases := []struct {
 			dir  string
 			args []string
 			want []string
 		}{
-			{root, nil, []string{"other/x.py", "scripts/adhoc.py"}},
+			{root, nil, []string{"other/x.py", `"other/\303\274.py"`, "scripts/adhoc.py"}},
 			{filepath.Join(root, "scripts"), nil, []string{"adhoc.py"}},
 			{filepath.Join(root, "scripts"), []string{"--full-name"}, []string{"scripts/adhoc.py"}},
 			{root, []string{"--", "scripts/adhoc.py"}, []string{"scripts/adhoc.py"}},
