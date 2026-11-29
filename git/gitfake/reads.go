@@ -732,10 +732,10 @@ func (f *Fake) diffCommits(r *repository, o diffOptions) (string, *refusal) {
 }
 
 type diffOptions struct {
-	nameOnly, nameStatus, nul, renames, symmetric bool
-	context                                       int
-	src, dst                                      string
-	ends                                          [2]string
+	nameOnly, nameStatus, nul, renames, symmetric, unmerged bool
+	context                                                 int
+	src, dst                                                string
+	ends                                                    [2]string
 }
 
 // patch answers git's patch of one pair.

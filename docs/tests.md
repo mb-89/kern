@@ -60,6 +60,9 @@ to SE's Python fake: where the two fakes differ, the Go fake answers as git does
 the answer the real leg gives. A case compares a path the fake answers by the folder it lies in,
 links resolved, never by the path itself: the fake holds no `.git` on disk, so on Windows such a
 path keeps a short name (`RUNNER~1`) that resolving a folder that exists expands.
+A test that runs git through a state file (`SE_GIT_DOOR=fake:<file>`) runs on a copy in its
+temporary folder, never on `git/gitfake/testdata`: every command writes the state back, so a run
+on the tracked file changes it.
 
 The long-step case, `contract/longstep_test.go`, asks a relay step after a local phase longer than
 the server's expiry of a reply permission, NATS's two minutes, the one limit on the path that no

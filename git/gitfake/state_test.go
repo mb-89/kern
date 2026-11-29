@@ -15,12 +15,40 @@ import (
 	_ "kern/v4/git/gitfake" // registers the state-file reader
 )
 
+// stateCopy answers a copy of testdata/state: the commands through a state
+// file write it back.
+func stateCopy(t *testing.T) string {
+	t.Helper()
+	folder := t.TempDir()
+	from := filepath.Join("testdata", "state")
+	err := filepath.WalkDir(from, func(p string, e os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(from, p)
+		if e.IsDir() {
+			return os.MkdirAll(filepath.Join(folder, rel), 0o755)
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(folder, rel), data, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return folder
+}
+
 // The state file SE's Python fake writes (testdata/state, which SE's
 // tests/test_git_door.py holds to what that fake writes) is answered by the
 // backend SE_GIT_DOOR=fake:<state file> names as the Python fake answers it
-// (answers.json), so the two readers hold to one format.
+// (answers.json), so the two readers hold to one format. A write through it
+// lands in the file: the next command, and a fresh read, see it, and what the
+// fake keeps as it found it stays.
 func TestTheStateFileThePythonFakeWritesAnswersAlike(t *testing.T) {
-	folder := filepath.Join("testdata", "state")
+	folder := stateCopy(t)
 	data, err := os.ReadFile(filepath.Join(folder, "answers.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -39,12 +67,54 @@ func TestTheStateFileThePythonFakeWritesAnswersAlike(t *testing.T) {
 			t.Errorf("git %s answers %q, %v; the Python fake answers %q", strings.Join(a.Args, " "), out, err, a.Out)
 		}
 	}
-	commit := git.Command{Dir: filepath.Join(folder, "repo"), Args: []string{"-c", "user.name=alice", "commit", "-m", "x"}}
-	var refused *git.Error
-	if _, err := door.Run(context.Background(), commit); !errors.As(err, &refused) || refused.Code != 129 ||
-		!strings.Contains(refused.Stderr, "changes nothing") {
-		t.Errorf("a commit through the state file answers %v", err)
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := door.Run(context.Background(), git.Command{Dir: filepath.Join(folder, "repo"), Args: args})
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return out
 	}
+	before := run("rev-parse", "HEAD")
+	if err := os.WriteFile(filepath.Join(folder, "repo", "c.txt"), []byte("c\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "c.txt")
+	run("-c", "user.name=alice", "-c", "user.email=alice@example.com", "commit", "-m", "add c.txt")
+	after := run("rev-parse", "HEAD")
+	if after == before {
+		t.Fatalf("a commit through the state file left HEAD at %q", after)
+	}
+	if got := run("ls-tree", "-r", "--name-only", "HEAD"); got != "a.txt\nc.txt\ndir/b.txt\n" {
+		t.Errorf("the commit holds %q", got)
+	}
+	if _, code := runCode(door, filepath.Join(folder, "repo"), "merge-base", "--is-ancestor", strings.TrimSpace(before), "HEAD"); code != 0 {
+		t.Errorf("the commit's parent is not the HEAD before it")
+	}
+	var state map[string]json.RawMessage
+	data, err = os.ReadFile(filepath.Join(folder, "git-door.json"))
+	if err != nil || json.Unmarshal(data, &state) != nil {
+		t.Fatalf("the written state: %v", err)
+	}
+	for _, kept := range []string{"format", "repositories", "trees", "commits", "declining", "calls"} {
+		if _, ok := state[kept]; !ok {
+			t.Errorf("the written state lacks %s", kept)
+		}
+	}
+	var calls [][]string
+	if json.Unmarshal(state["calls"], &calls) != nil || len(calls) != len(answers)+6 {
+		t.Errorf("the written state's calls are %d, want each command run, %d", len(calls), len(answers)+6)
+	}
+}
+
+// runCode runs git through b in dir, answering its output and exit code.
+func runCode(b git.Backend, dir string, args ...string) (string, int) {
+	out, err := b.Run(context.Background(), git.Command{Dir: dir, Args: args})
+	var refused *git.Error
+	if errors.As(err, &refused) {
+		return out, refused.Code
+	}
+	return out, 0
 }
 
 // The variable names real git, a refusal, or the fake; anything else is
@@ -60,8 +130,9 @@ func TestTheVariableNamesTheBackend(t *testing.T) {
 			t.Errorf("%s=%s answers %v", git.Variable, value, err)
 		}
 	}
-	t.Setenv(git.Variable, "fake:"+filepath.Join("testdata", "state", "git-door.json"))
-	out, err := git.Run(context.Background(), filepath.Join("testdata", "state", "repo"), "rev-parse", "HEAD")
+	folder := stateCopy(t)
+	t.Setenv(git.Variable, "fake:"+filepath.Join(folder, "git-door.json"))
+	out, err := git.Run(context.Background(), filepath.Join(folder, "repo"), "rev-parse", "HEAD")
 	if err != nil || len(strings.TrimSpace(out)) != 40 {
 		t.Fatalf("the door under the variable answers %q, %v", out, err)
 	}
