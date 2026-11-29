@@ -93,6 +93,7 @@ port = "numbers"
 [[claim]]                    # a request it answers, with its verb
 name = "lines.append"
 verb = "append"
+writes = true                # optional: the verb writes to the outside thing; no hot test meets it
 ```
 
 - **Its name** is lowercase words joined by dots, such as `github.issues`. It is the only thing a
@@ -158,6 +159,10 @@ world.
   and `Fresh` makes it a component of its own each time. Without `KERN_HOT` the test is skipped,
   and the normal suite meets the same pool against the module's fake service
   (`Module.Meet`, `kerntest.Check`).
+- **A hot run writes nothing.** A claim marked `writes = true`, a verb that writes to the outside
+  thing (the GitHub component's `step`, `issue-create` and `issue-comment`), is met by the normal
+  suite against the fake service alone: `Hot.Meet` skips it, so no hot run files an issue or
+  posts a comment, and no recording stands for it.
 - **A recording** stands beside its reader's expectation file, `<file>.recorded.json` beside
   `<file>.toml`. Each names its expectation (its place, name, port or request, given and ask), its
   hot test and the time it was recorded. Its value or answer is the real one, trimmed to the keys

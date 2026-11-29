@@ -233,7 +233,8 @@ type reach struct{ ask, answer func(any) any }
 
 // Meet holds the module to every expectation in pool on the names it claims,
 // as Module.Meet does, through Ask and Answer, and answers the
-// recording of each one it met. It answers each one it does not meet, except
+// recording of each one it met. It skips each claim that writes
+// (Claim.Writes): no hot run writes to the real service. It answers each one it does not meet, except
 // a pending one, which it records nothing of and appends to ReportVariable's
 // file, where it is set.
 func (h Hot) Meet(pool Pool) ([]Recording, error) {
@@ -249,6 +250,9 @@ func (h Hot) Meet(pool Pool) ([]Recording, error) {
 	var recs []Recording
 	var errs []error
 	for _, cl := range x.Claims {
+		if cl.Writes {
+			continue // a write reaches the real service: the fake service's tests meet it
+		}
 		for _, e := range pool[cl.Name] {
 			got, err := h.Module.answer(cl, e, r)
 			switch {
