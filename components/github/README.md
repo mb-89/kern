@@ -33,7 +33,9 @@ start; so does `proxy` where the probe does not answer 200, naming its answer.
 - **The token backend**, and the proxy backend with it, keeps each path's ETag and answer, so a read of an unchanged one is
   answered `304` and costs no quota. A list read is paged, 100 items a page, and each page keeps
   its own ETag, so an unchanged page costs no quota either. Every `refresh` (2 minutes) it reads
-  each snapshot and list it holds again, each page with its ETag. It keeps no timer: its input
+  each snapshot and list it holds again, each page with its ETag; a thread of comments and the
+  open lists send their cheap check first ([Comment threads](#comment-threads),
+  [Open lists](#open-lists)). It keeps no timer: its input
   `second` reads the [clock](../clock/README.md)'s `clock/second`, a count of seconds, and on each
   count a `clock.Relay` returns at once until `refresh`, in whole seconds, has passed in counts
   since the last refresh.
@@ -222,6 +224,25 @@ current.
 - **The relay** asks both lists at once, `list_issues` and `list_pull_requests` in the state open,
   so both stand in `outbox`; a list younger than `refresh` is answered as it stands, the relay's
   check.
+
+## Comment threads
+
+The verb `comment-list` reads every comment of an issue or a pull request, every page, and its
+snapshot stands at `<owner>.<repo>.<number>` in `comments`. A reader asks the verb or reads the
+name `github/comments/<key>`, and knows nothing else of the component.
+
+- **The cheap check.** Where the token or the proxy holds the thread, it first sends two requests,
+  each with an ETag of the check's own: the issue (`issues/<n>`), whose comment count moves with
+  every comment added or deleted, and the comments updated since the newest update the thread
+  holds (`issues/<n>/comments?since=<updated_at>`), which an edit or an added comment changes.
+  Where both answer `304`, the thread is answered as it stands, read now: two requests, no quota,
+  no page read, however many pages it holds. Else every page is read, each with its own ETag. A
+  thread not held is read without the check.
+- **Its order.** The check goes before the pages, so a comment that moves while they are read
+  changes the next check; a read that fails forgets the check, which never stands for a thread
+  not read.
+- **The refresh** runs the same every `refresh`, so an unchanged thread costs it two requests.
+- **The relay** answers a thread younger than `refresh` as it stands, the relay's check.
 
 ## Its forbid list
 
