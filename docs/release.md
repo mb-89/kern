@@ -27,10 +27,24 @@ package = "./cmd/kern"
   a work branch `$SE_COMPONENT_KINDS` (`se=patch,kern=minor`) names the kinds its field report states, and a
   changed binary of a stated kind passes: SE's landing assigns its version (SE's README
   "Component versions").
+- **The public surface breaks only in a major:** `go run ./tools/release api --dir <folder>`
+  compares every exported name of every package a consumer can import (not `main`, `internal/`,
+  `testdata/`, a nested module or tests) and its signature, read from the sources, with the last
+  release's, the tag of the newest version not newer than `release.toml`'s. It refuses a removed
+  name or a changed signature unless the release kind is major, and a removed name the last
+  release did not mark with Go's doc paragraph `Deprecated: <what to use instead>`, whatever the
+  kind: deprecate in one release, remove in a later major. The kind is the one
+  `$SE_COMPONENT_KINDS` states for the binary on a work branch (below 1.0.0 a minor is a major),
+  else the bump from the last release's version to `release.toml`'s. kern's suite runs it beside
+  its tests, `se.toml` `[tests.beside.release-api]`.
 - **The workflow:** `.github/workflows/release.yml` builds the six for the bare core on every pull
   request and push to `main`, checks them with `sha256sum -c`, and runs [the template](#the-template)'s
-  tests. On `main` it publishes the release `v<version>` under kern's own releases, where it does
-  not exist yet, so the push that changes `version` cuts it; a release that exists is never
+  tests. On `main` its job `proves` runs `api` and then SE's suite against the candidate,
+  `go run ./tools/release consumers --se <SE's checkout> --candidate <commit>`, which runs
+  `se_modules.py candidate kern <commit>` in SE's checkout (SE's docs/modules.md "Candidates
+  before the tag"): a failure refuses a release that is not major, and a major one is tagged for
+  SE to move to by the upgrade guide. Then it publishes the release `v<version>` under kern's own
+  releases, where it does not exist yet, so the push that changes `version` cuts it; a release that exists is never
   changed. A rerun is `workflow_dispatch`. The release tool reads the tag from `download` and the
   repository from the checkout's origin, and refuses to publish into another repository than the
   one it runs in (`plan --repository`).
