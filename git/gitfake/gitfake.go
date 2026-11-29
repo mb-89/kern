@@ -13,6 +13,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -34,12 +35,20 @@ type Fake struct {
 	mu      sync.Mutex
 	repos   map[string]*repository
 	commits map[string]*commit
+	order   []string // the commits in the order they were made
 	calls   [][]string
+	// What a state file holds that the commands keep as they found it
+	// (state.go): the remotes whose pre-receive hook declines a push, by
+	// root, its message; the trees by their key; the file's other fields.
+	declining map[string]string
+	trees     map[string]map[string]string
+	extra     map[string]json.RawMessage
 }
 
 // New answers a fake with no repositories.
 func New() *Fake {
-	return &Fake{repos: map[string]*repository{}, commits: map[string]*commit{}}
+	return &Fake{repos: map[string]*repository{}, commits: map[string]*commit{}, declining: map[string]string{},
+		trees: map[string]map[string]string{}, extra: map[string]json.RawMessage{}}
 }
 
 // Calls answers the arguments of every command run so far, in order.
@@ -57,6 +66,9 @@ type repository struct {
 	index  map[string]string // tracked path -> content
 	config map[string]string
 	common string // the root of the repository a linked worktree belongs to, "" for its own
+	bare   bool
+	// conflicts are the paths a merge left conflicted, until merge --abort
+	conflicts []string
 }
 
 type commit struct {
@@ -65,7 +77,9 @@ type commit struct {
 	message   string
 	author    [2]string
 	committer [2]string
-	when      time.Time
+	when      time.Time // the committer's date
+	authored  time.Time
+	treeKey   string // the key of its tree in the state file it came from, "" for git's tree id
 }
 
 // refusal is git's refusal of a command: its exit code and what it says.
@@ -124,6 +138,7 @@ func (f *Fake) Run(_ context.Context, c git.Command) (string, error) {
 		"diff": f.diff, "ls-files": f.lsFiles, "for-each-ref": f.forEachRef, "remote": f.remote,
 		"archive": f.archive, "clone": f.clone, "checkout": f.checkout,
 		"merge-base": f.mergeBaseCommand, "ls-tree": f.lsTree, "show": f.show,
+		"fetch": f.fetch, "merge": f.merge, "push": f.push,
 	}
 	handler, ok := commands[args[0]]
 	if !ok {
@@ -185,9 +200,11 @@ func (r *repository) rel(dir string) string {
 // The commands
 
 func (f *Fake) initRepo(c call) (string, *refusal) {
-	branch, named := "main", []string{}
+	branch, named, bare := "main", []string{}, false
 	for i := 0; i < len(c.args); i++ {
 		switch a := c.args[i]; {
+		case a == "--bare":
+			bare = true
 		case a == "-b" && i+1 < len(c.args):
 			branch = c.args[i+1]
 			i++
@@ -207,7 +224,7 @@ func (f *Fake) initRepo(c call) (string, *refusal) {
 	root := canonical(dir)
 	if _, ok := f.repos[root]; !ok {
 		f.repos[root] = &repository{root: root, head: "refs/heads/" + branch, refs: map[string]string{},
-			sym: map[string]string{}, index: map[string]string{}, config: map[string]string{}}
+			sym: map[string]string{}, index: map[string]string{}, config: map[string]string{}, bare: bare}
 	}
 	return "", nil
 }
@@ -386,6 +403,23 @@ func (f *Fake) commit(c call) (string, *refusal) {
 	if parent != "" && !empty && same(f.commits[parent].tree, r.index) {
 		return "", refuse(1, "nothing to commit, working tree clean")
 	}
+	var parents []string
+	if parent != "" {
+		parents = []string{parent}
+	}
+	tree := map[string]string{}
+	for name, data := range r.index {
+		tree[name] = data
+	}
+	if _, bad := f.make(c, r, tree, parents, message); bad != nil {
+		return "", bad
+	}
+	return "", nil
+}
+
+// make commits tree with parents and message, as the identity and dates c
+// names, and moves HEAD (its branch, or HEAD itself where detached) to it.
+func (f *Fake) make(c call, r *repository, tree map[string]string, parents []string, message string) (string, *refusal) {
 	author, bad := identity(c, r, "AUTHOR")
 	if bad != nil {
 		return "", bad
@@ -394,32 +428,30 @@ func (f *Fake) commit(c call) (string, *refusal) {
 	if bad != nil {
 		return "", bad
 	}
-	when := time.Now()
-	if given := c.env["GIT_COMMITTER_DATE"]; given != "" {
-		t, err := time.Parse(time.RFC3339, given)
-		if err != nil {
-			return "", refuse(128, "fake git: GIT_COMMITTER_DATE %q is not RFC 3339", given)
+	dates := map[string]time.Time{}
+	for _, role := range []string{"AUTHOR", "COMMITTER"} {
+		dates[role] = time.Now().Truncate(time.Second)
+		if given := c.env["GIT_"+role+"_DATE"]; given != "" {
+			t, err := time.Parse(time.RFC3339, given)
+			if err != nil {
+				return "", refuse(128, "fake git: GIT_%s_DATE %q is not RFC 3339", role, given)
+			}
+			dates[role] = t
 		}
-		when = t
 	}
-	tree := map[string]string{}
-	for name, data := range r.index {
-		tree[name] = data
-	}
-	var parents []string
-	if parent != "" {
-		parents = []string{parent}
-	}
-	cm := &commit{tree: tree, parents: parents, message: message, author: author, committer: committer, when: when.Truncate(time.Second)}
-	sum := sha1.Sum([]byte(fmt.Sprintf("%v|%s|%s|%v|%v|%d|%d", sortedTree(tree), parent, message, author, committer, cm.when.Unix(), len(f.commits))))
+	message = strings.TrimSpace(message) + "\n" // git keeps a message without its surrounding blank space
+	cm := &commit{tree: tree, parents: parents, message: message, author: author, committer: committer,
+		when: dates["COMMITTER"], authored: dates["AUTHOR"]}
+	sum := sha1.Sum([]byte(fmt.Sprintf("%v|%v|%s|%v|%v|%d|%d", sortedTree(tree), parents, message, author, committer, cm.when.Unix(), len(f.commits))))
 	id := hex.EncodeToString(sum[:])
 	f.commits[id] = cm
+	f.order = append(f.order, id)
 	if r.detached() {
 		r.head = id
 	} else {
 		r.refs[r.head] = id
 	}
-	return "", nil
+	return id, nil
 }
 
 func same(a, b map[string]string) bool {
@@ -607,6 +639,8 @@ func (f *Fake) revParse(c call) (string, *refusal) {
 				common = r.common
 			}
 			out.WriteString(filepath.ToSlash(filepath.Join(common, ".git")) + "\n")
+		case "--is-shallow-repository": // the fake's clones are whole
+			out.WriteString("false\n")
 		case "-q", "--quiet":
 			quiet = true
 		case "--verify":
@@ -652,6 +686,8 @@ func (f *Fake) diff(c call) (string, *refusal) {
 			o.nul = true
 		case a == "--no-renames":
 			o.renames = false
+		case a == "--diff-filter=U":
+			o.unmerged = true
 		case strings.HasPrefix(a, "--src-prefix="):
 			o.src = strings.TrimPrefix(a, "--src-prefix=")
 		case strings.HasPrefix(a, "--dst-prefix="):
@@ -669,6 +705,15 @@ func (f *Fake) diff(c call) (string, *refusal) {
 		}
 	}
 	switch {
+	case o.unmerged:
+		if !o.nameOnly || len(revs) > 0 {
+			return "", refuse(129, "fake git: --diff-filter=U answers only with --name-only")
+		}
+		var out strings.Builder
+		for _, name := range r.conflicts {
+			out.WriteString(quote(name) + "\n")
+		}
+		return out.String(), nil
 	case len(revs) == 2:
 		o.ends = [2]string{revs[0], revs[1]}
 		return f.diffCommits(r, o)
@@ -800,7 +845,9 @@ func (f *Fake) forEachRef(c call) (string, *refusal) {
 	}
 	var names []string
 	for name := range r.refs {
-		names = append(names, name)
+		if strings.HasPrefix(name, "refs/") { // not FETCH_HEAD
+			names = append(names, name)
+		}
 	}
 	for name := range r.sym {
 		names = append(names, name)

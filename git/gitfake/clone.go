@@ -71,7 +71,7 @@ func (f *Fake) clone(c call) (string, *refusal) {
 	}
 	f.repos[root] = r
 	if id := r.headCommit(); checkout && id != "" {
-		if bad := f.place(r, f.commits[id].tree); bad != nil {
+		if bad := f.placeFor(r, f.commits[id].tree, "checkout"); bad != nil {
 			return "", bad
 		}
 	}
@@ -116,18 +116,32 @@ func (f *Fake) checkout(c call) (string, *refusal) {
 	if _, branch := r.refs["refs/heads/"+rev]; branch && !detach {
 		head = "refs/heads/" + rev
 	}
-	if bad := f.place(r, f.commits[id].tree); bad != nil {
+	if bad := f.placeFor(r, f.commits[id].tree, "checkout"); bad != nil {
 		return "", bad
 	}
 	r.head = head
 	return "", nil
 }
 
-// place moves the working tree and the index from the index's files to
-// tree's: it removes the tracked files tree lacks, writes the files tree
-// changes or adds, and stages tree's files. It refuses, changing nothing, where that would overwrite a
-// tracked file changed on disk or an untracked file git does not ignore.
-func (f *Fake) place(r *repository, tree map[string]string) *refusal {
+// placeFor moves the working tree and the index from the index's files to
+// tree's, for a checkout or a merge (verb): it removes the tracked files tree
+// lacks, writes the files tree changes or adds, and stages tree's files. It
+// refuses, changing nothing, where that would overwrite a tracked file
+// changed on disk or an untracked file git does not ignore (check).
+func (f *Fake) placeFor(r *repository, tree map[string]string, verb string) *refusal {
+	if bad := f.check(r, tree, verb); bad != nil {
+		return bad
+	}
+	return f.place(r, tree)
+}
+
+// check refuses, as git does for a checkout or a merge (verb), a move of the
+// working tree to tree's files that would overwrite a tracked file changed on
+// disk or an untracked file git does not ignore.
+func (f *Fake) check(r *repository, tree map[string]string, verb string) *refusal {
+	if r.bare {
+		return refuse(128, "fatal: this operation must be run in a work tree")
+	}
 	disk, bad := f.onDisk(r)
 	if bad != nil {
 		return bad
@@ -150,14 +164,24 @@ func (f *Fake) place(r *repository, tree map[string]string) *refusal {
 			untracked = append(untracked, name)
 		}
 	}
+	before := "switch branches"
+	if verb == "merge" {
+		before = "merge"
+	}
 	if len(changed) > 0 {
 		sort.Strings(changed)
-		return refuse(1, "error: Your local changes to the following files would be overwritten by checkout:\n\t%s\nPlease commit your changes or stash them before you switch branches.\nAborting", strings.Join(changed, "\n\t"))
+		return refuse(1, "error: Your local changes to the following files would be overwritten by %s:\n\t%s\nPlease commit your changes or stash them before you %s.\nAborting", verb, strings.Join(changed, "\n\t"), before)
 	}
 	if len(untracked) > 0 {
 		sort.Strings(untracked)
-		return refuse(1, "error: The following untracked working tree files would be overwritten by checkout:\n\t%s\nPlease move or remove them before you switch branches.\nAborting", strings.Join(untracked, "\n\t"))
+		return refuse(1, "error: The following untracked working tree files would be overwritten by %s:\n\t%s\nPlease move or remove them before you %s.\nAborting", verb, strings.Join(untracked, "\n\t"), before)
 	}
+	return nil
+}
+
+// place moves the working tree and the index to tree's files, as placeFor
+// says, once check let it.
+func (f *Fake) place(r *repository, tree map[string]string) *refusal {
 	for name := range r.index {
 		if _, kept := tree[name]; kept {
 			continue
