@@ -1,6 +1,7 @@
 package kerntest
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -73,4 +74,93 @@ func cut(s string) (inst, port string, ok bool) {
 		return "", "", false
 	}
 	return s[:i], s[i+1:], true
+}
+
+// CheckShared is Check over a complete wiring that also holds every name
+// its switched-on instances share to the pool (SharedNames): the reader's
+// file states an expectation on the port or request port the wire binds,
+// and the writer's file claims that expectation's name on the output or verb
+// the wire binds it to. So no reader reads a shared name its writer's test
+// never meets. It answers each shared name that is not so pooled as
+// unpooled, naming the wire, beside what Check answers. mods are every
+// component the wiring names.
+func CheckShared(w index.Wiring, mods ...Module) error {
+	return CheckSharedSince(environmentBase(), w, mods...)
+}
+
+// CheckSharedSince is CheckShared against base; a nil base holds every expectation.
+func CheckSharedSince(base Base, w index.Wiring, mods ...Module) error {
+	comps := make([]*index.Component, len(mods))
+	byName := map[string]Module{}
+	for i, m := range mods {
+		comps[i] = m.Component
+		byName[m.Component.Name()] = m
+	}
+	shared, err := SharedNames(w, comps...)
+	if err != nil {
+		return err
+	}
+	files := map[string]Expectations{}
+	read := func(component string) (Expectations, error) {
+		if x, ok := files[component]; ok {
+			return x, nil
+		}
+		x, err := byName[component].read()
+		files[component] = x
+		return x, err
+	}
+	var errs []error
+	for _, s := range shared {
+		if err := pooled(s, byName, read); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	errs = append(errs, CheckSince(base, w, mods...))
+	return errors.Join(errs...)
+}
+
+// pooled answers why s is not pooled, or nil where it is.
+func pooled(s Shared, byName map[string]Module, read func(string) (Expectations, error)) error {
+	rx, err := read(s.ReaderComponent)
+	if err != nil {
+		return err
+	}
+	wx, err := read(s.WriterComponent)
+	if err != nil {
+		return err
+	}
+	what := "port"
+	if s.Request {
+		what = "request port"
+	}
+	names := map[string]bool{}
+	for _, e := range rx.Expect {
+		if (!s.Request && e.Port == s.Port) || (s.Request && e.Request == s.Port) {
+			names[e.Name] = true
+		}
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("unpooled: %s, and %s states no expectation on its %s %s", s, fileOf(byName[s.ReaderComponent], s.ReaderComponent), what, s.Port)
+	}
+	out := "port"
+	if s.Request {
+		out = "verb"
+	}
+	for _, cl := range wx.Claims {
+		if ((!s.Request && cl.Port == s.Out) || (s.Request && cl.Verb == s.Out)) && names[cl.Name] {
+			delete(names, cl.Name)
+		}
+	}
+	var errs []error
+	for _, n := range sortedKeys(names) {
+		errs = append(errs, fmt.Errorf("unpooled: %s, and %s claims no name %q on its %s %s", s, fileOf(byName[s.WriterComponent], s.WriterComponent), n, out, s.Out))
+	}
+	return errors.Join(errs...)
+}
+
+func fileOf(m Module, component string) string {
+	if m.File == "" {
+		return component + ", with no expectation file,"
+	}
+	return m.File
 }

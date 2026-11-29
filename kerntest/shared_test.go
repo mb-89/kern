@@ -55,6 +55,61 @@ func TestTheSharedNamesAreDerivedFromTheDeclarationsAndTheWiring(t *testing.T) {
 	}
 }
 
+func TestEverySharedNameIsPooledAndMet(t *testing.T) {
+	t.Parallel()
+	reader, count, ledger := modules(t)
+	if err := kerntest.CheckShared(wired(t, ""), reader, count, ledger); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestASharedNameTheReaderStatesNoExpectationOfIsRefused(t *testing.T) {
+	t.Parallel()
+	reader, count, ledger := modules(t)
+	// The reader states what it relies on of its requests, but nothing of the numbers it reads.
+	reader.File = writeFile(t, "reader.expect.toml", readerExpects[strings.Index(readerExpects, "[[expect]]\nname = \"lines.append\""):])
+	err := kerntest.CheckShared(wired(t, ""), reader, count, ledger)
+	want := `unpooled: reader.numbers reads counter/numbers, which counter.numbers writes, and ` + reader.File + ` states no expectation on its port numbers`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the check answered %v, want %q", err, want)
+	}
+	// Check alone, which sees only the expectations that stand, passes it.
+	if err := kerntest.Check(wired(t, ""), reader, count, ledger); err != nil {
+		t.Errorf("Check refused: %v", err)
+	}
+	// A reader with no expectation file at all is named as such.
+	reader.File = ""
+	err = kerntest.CheckShared(wired(t, ""), reader, count, ledger)
+	want = `unpooled: reader.post asks lines.append, and reader, with no expectation file, states no expectation on its request port post`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the check answered %v, want %q", err, want)
+	}
+}
+
+func TestASharedNameItsWriterClaimsNotOnTheWiredPortIsRefused(t *testing.T) {
+	t.Parallel()
+	reader, count, ledger := modules(t)
+	count.File = writeFile(t, "counter.expect.toml", "[[claim]]\nname = \"counts\"\nport = \"numbers\"\n")
+	err := kerntest.CheckShared(wired(t, ""), reader, count, ledger)
+	want := `unpooled: reader.numbers reads counter/numbers, which counter.numbers writes, and ` + count.File + ` claims no name "numbers" on its port numbers`
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the check answered %v, want %q", err, want)
+	}
+}
+
+// The acceptance of kern#77: a reader whose expectation its wired writer does
+// not meet fails the writer's test.
+func TestAReaderWhoseExpectationItsWriterDoesNotMeetFailsTheWritersTest(t *testing.T) {
+	t.Parallel()
+	reader, count, ledger := modules(t)
+	count.Given = map[string]kerntest.Setup{"numbers stand": func(*kerntest.Fake) error { return nil }} // it counts nothing
+	err := kerntest.CheckShared(wired(t, ""), reader, count, ledger)
+	want := `unmet: name "numbers": counter does not meet expect 2 (port numbers, given "numbers stand") of ` + reader.File
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the check answered %v, want %q", err, want)
+	}
+}
+
 func TestASwitchedOffReaderSharesNoName(t *testing.T) {
 	t.Parallel()
 	reader, count, ledger := modules(t)
