@@ -5,6 +5,8 @@
 //	go run ./tools/release plan  [--repository OWNER/NAME]   print version=, tag=, repository= and download=
 //	go run ./tools/release build --out DIR                   build the six archives and SHA256SUMS into DIR
 //	go run ./tools/release guard [--dir DIR]                 refuse a change to the binary's inputs since its released tag
+//	go run ./tools/release api [--dir DIR]                   refuse a break of the public surface the release's kind does not allow
+//	go run ./tools/release consumers --se DIR --candidate REV  run SE's suite against the candidate; refuse a non-breaking release it fails
 //
 // On a work branch, $SE_COMPONENT_KINDS (KindsVariable) names the release kind
 // its field report states for each binary, as `se=patch,kern=minor`: there a
@@ -422,15 +424,21 @@ func git(dir string, args ...string) (string, error) {
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
-const usage = "usage: release plan [--dir DIR] [--repository OWNER/NAME] | release build [--dir DIR] --out DIR | release guard [--dir DIR]..."
+const usage = "usage: release plan [--dir DIR] [--repository OWNER/NAME] | release build [--dir DIR] --out DIR | release guard [--dir DIR]... | " +
+	"release api [--dir DIR] | release consumers [--dir DIR] --se DIR --candidate REV"
 
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "plan" && args[0] != "build" && args[0] != "guard") {
+	if len(args) == 0 || (args[0] != "plan" && args[0] != "build" && args[0] != "guard" && args[0] != "api" && args[0] != "consumers") {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	if args[0] == "guard" {
+	switch args[0] {
+	case "guard":
 		return guard(args[1:], stdout, stderr)
+	case "api":
+		return api(args[1:], stdout, stderr)
+	case "consumers":
+		return consumers(args[1:], stdout, stderr)
 	}
 	fs := flag.NewFlagSet("release "+args[0], flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -544,4 +552,137 @@ func guard(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return code
+}
+
+// settings reads release.toml in dir for a subcommand named by its prefix.
+func settings(dir, prefix string, stderr io.Writer) (Release, bool) {
+	data, err := os.ReadFile(filepath.Join(dir, Settings))
+	if err == nil {
+		var r Release
+		if r, err = Read(data); err == nil {
+			return r, true
+		}
+	}
+	fmt.Fprintf(stderr, "%s: %v\n", prefix, err)
+	return Release{}, false
+}
+
+// workKinds reads KindsVariable, set on a work branch.
+func workKinds(prefix string, stderr io.Writer) (map[string]string, bool) {
+	kinds, err := Kinds(os.Getenv(KindsVariable))
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prefix, err)
+		return nil, false
+	}
+	return kinds, true
+}
+
+// api refuses where the public surface breaks as the release's kind does not allow (API).
+func api(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("release api", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dir := fs.String("dir", ".", "the folder holding release.toml and the module whose surface is compared")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	r, ok := settings(*dir, "release api", stderr)
+	if !ok {
+		return 2
+	}
+	kinds, ok := workKinds("release api", stderr)
+	if !ok {
+		return 2
+	}
+	tag, kind, breaks, err := API(r, *dir, kinds)
+	switch {
+	case err != nil:
+		fmt.Fprintf(stderr, "release api: %v\n", err)
+		return 2
+	case tag == "":
+		fmt.Fprintf(stdout, "release api: %s has no release yet to compare its surface with\n", r.Binary)
+		return 0
+	}
+	if kind == "" {
+		kind = "none"
+	}
+	if len(breaks) == 0 {
+		fmt.Fprintf(stdout, "release api: %s %s keeps every name of %s its kind %s does not let it break\n", r.Binary, r.Version, tag, kind)
+		return 0
+	}
+	fmt.Fprintf(stderr, "release api: %s %s breaks %d name(s) of %s, kind %s:\n", r.Binary, r.Version, len(breaks), tag, kind)
+	for _, b := range breaks {
+		fmt.Fprintf(stderr, "  %s: %s\n", b.Name, b.Reason)
+	}
+	fmt.Fprintf(stderr, "release api: keep each name, or mark it `Deprecated: ` in one release and remove it in a major "+
+		"one (**Component kinds:** %s major), naming the change in docs/upgrading.md\n", r.Binary)
+	return 1
+}
+
+// Consumer runs SE's candidate step in SE's checkout: it places the binary's
+// component of SE's tree at the candidate, runs SE's suite and places it back
+// (SE's docs/modules.md "Candidates before the tag"). A variable, so a test
+// runs no process.
+var Consumer = func(se, name, candidate string, out io.Writer) error {
+	cmd := exec.Command("uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_modules.py", "candidate", name, candidate)
+	cmd.Dir = se
+	cmd.Stdout, cmd.Stderr = out, out
+	return cmd.Run()
+}
+
+// consumers runs SE's suite against the candidate before the tag: a release
+// that is not major is refused where it fails; a major one is told what its
+// consumers must change. A release whose tag exists proves nothing again.
+func consumers(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("release consumers", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dir := fs.String("dir", ".", "the folder holding release.toml")
+	se := fs.String("se", "", "SE's checkout, the consumer whose suite runs against the candidate")
+	candidate := fs.String("candidate", "", "the candidate's tag, branch or commit, as SE's clone of it fetches it")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *se == "" || *candidate == "" {
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+	r, ok := settings(*dir, "release consumers", stderr)
+	if !ok {
+		return 2
+	}
+	if _, err := git(*dir, "rev-parse", "-q", "--verify", "refs/tags/"+r.Tag+"^{commit}"); err == nil {
+		fmt.Fprintf(stdout, "release consumers: %s is released already; nothing to prove before its tag\n", r.Tag)
+		return 0
+	}
+	kinds, ok := workKinds("release consumers", stderr)
+	if !ok {
+		return 2
+	}
+	tag, last, err := LastTag(r, *dir)
+	if err != nil {
+		fmt.Fprintf(stderr, "release consumers: %v\n", err)
+		return 2
+	}
+	kind := Stated(kinds[r.Binary], r.Version)
+	if kind == "" && tag != "" {
+		kind = Bump(last, r.Version)
+	}
+	if err := Consumer(*se, r.Binary, *candidate, stderr); err == nil {
+		fmt.Fprintf(stdout, "release consumers: SE's suite passes with %s at %s; %s may be tagged\n", r.Binary, *candidate, r.Tag)
+		return 0
+	} else if kind == "major" {
+		fmt.Fprintf(stdout, "release consumers: SE's suite fails with %s at %s (%v); %s is major, so it is tagged, "+
+			"and SE moves to it by the steps of docs/upgrading.md\n", r.Binary, *candidate, err, r.Tag)
+		return 0
+	} else {
+		fmt.Fprintf(stderr, "release consumers: SE's suite fails with %s at %s (%v); %s is %s, not major, so it is not tagged: "+
+			"fix the break, or state **Component kinds:** %s major\n", r.Binary, *candidate, err, r.Tag, orNone(kind), r.Binary)
+		return 1
+	}
+}
+
+func orNone(kind string) string {
+	if kind == "" {
+		return "none"
+	}
+	return kind
 }

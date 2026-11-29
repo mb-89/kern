@@ -57,6 +57,14 @@ command = ["go", "run", "./tools/release", "guard", "--dir", "."]
 target_seconds = 10
 limit_seconds = 30
 
+# The public surface breaks only in a major release (docs/release.md "Release"): kern's release tool
+# refuses a removed exported name or a changed signature against the last release unless the kind
+# is major, and a removed name the last release did not mark `Deprecated: `.
+[tests.beside.release-api]
+command = ["go", "run", "./tools/release", "api", "--dir", "."]
+target_seconds = 10
+limit_seconds = 30
+
 # kern's own commit checks, which SE's commit hook runs on the staged tree, so a commit that breaks
 # one is refused before it exists (SE's docs/settings.md "Commit checks"). Each is kern's own: a vet,
 # the tests of kern's suite that hold its formatting, its waits (no test waits on the wall clock,
