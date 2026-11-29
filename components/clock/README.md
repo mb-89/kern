@@ -36,7 +36,7 @@ component = "clock"
 ## Its forbid list
 
 The clock forbids every other component reading or waiting on the system time (`clock.Forbidden`,
-kern's README "Forbid lists"): in Go `time.Now`, `time.Since`, `time.Until`, `time.Sleep`,
+kern's docs/tests.md "Forbid lists"): in Go `time.Now`, `time.Since`, `time.Until`, `time.Sleep`,
 `time.After`, `time.Tick`, `time.NewTicker`, `time.NewTimer` and `time.AfterFunc`; in Python
 `time.time`, `time.time_ns`, `time.sleep`, `time.monotonic`, `time.monotonic_ns`,
 `time.perf_counter`, `datetime.now`, `datetime.utcnow`, `datetime.today` and `date.today`. Only

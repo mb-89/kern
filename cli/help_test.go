@@ -99,13 +99,13 @@ func TestAddRefusesANameKernHas(t *testing.T) {
 	cli.Add(cli.Verb{Name: "start", Doc: "mine", Run: func(*cli.Call) int { return 0 }})
 }
 
-// kern/README.md's table in "The host" names exactly the table's verbs.
-func TestTheReadmesHostTableNamesTheVerbs(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "README.md"))
+// kern/docs/host.md's table in "The host" names exactly the table's verbs.
+func TestTheHostPagesTableNamesTheVerbs(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "docs", "host.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each line read without a trailing \r: the Windows leg checks the README out with CRLF.
+	// Each line read without a trailing \r: the Windows leg checks the page out with CRLF.
 	text := strings.ReplaceAll(string(data), "\r\n", "\n")
 	_, section, _ := strings.Cut(text, "\n## The host\n")
 	section, _, _ = strings.Cut(section, "\n## ")
@@ -126,6 +126,6 @@ func TestTheReadmesHostTableNamesTheVerbs(t *testing.T) {
 	sort.Strings(got)
 	sort.Strings(want)
 	if strings.Join(got, " ") != strings.Join(want, " ") {
-		t.Fatalf("kern/README.md's host table names %v, and the verb table holds %v", got, want)
+		t.Fatalf("kern/docs/host.md's host table names %v, and the verb table holds %v", got, want)
 	}
 }

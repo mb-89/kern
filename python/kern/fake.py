@@ -11,7 +11,7 @@
 It speaks the component contract and nothing more, as the Go fake, ``kerntest``,
 does; ``contract/cases.json`` holds both, and the real core, to one suite.
 
-A component's tests are answered from its own expectation file instead (README.md
+A component's tests are answered from its own expectation file instead (docs/tests.md
 "Expectations"), so no test fakes the component on the other side::
 
     fake = expecting(tally, TALLY / "expect.toml")
@@ -60,7 +60,7 @@ class Fake:
         self._givens: set[str] = set()
         #: The hot tests' recordings beside the expectation file, by the place of the expectation each answers.
         self.recorded: dict[int, dict[str, Any]] = {}
-        #: A line for each recording that answers this fake and is older than its set age (README.md "Hot tests").
+        #: A line for each recording that answers this fake and is older than its set age (docs/tests.md "Hot tests").
         self.stale: list[str] = []
 
     def given(self, *givens: str) -> None:
@@ -241,7 +241,7 @@ def expecting(comp: Component, path: str | Path, *, now: datetime.datetime | Non
     """A fake that answers comp's tests from its expectation file, path, as ``kerntest.Expecting`` does: seed
     and answer are refused, so no test fakes the component on the other side. Where an I/O module's hot test
     recorded the real answer to an expectation beside path, the fake answers with the recording; it refuses one
-    that no longer fits its expectation, and ``stale`` names each older than max_age at now (README.md "Hot
+    that no longer fits its expectation, and ``stale`` names each older than max_age at now (docs/tests.md "Hot
     tests")."""
     f = Fake(comp)
     x = expect.read(path)

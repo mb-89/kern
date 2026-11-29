@@ -5,7 +5,7 @@
 // tests, and refuses each use of an entry of another I/O module's list, naming
 // the file, the line, the component's folder and the module that owns it. It
 // runs before code is committed, in the landing's suite and in CI, never at
-// the core's start (README.md "Forbid lists").
+// the core's start (docs/tests.md "Forbid lists").
 package forbid
 
 import (
@@ -237,7 +237,7 @@ func skippedDir(name string) bool {
 }
 
 // testFile says whether a file is a test, which the scan leaves out: a
-// component's tests run on fakes, and the README's "Tests" holds them to no
+// component's tests run on fakes, and docs/tests.md "Tests" holds them to no
 // wall clock.
 func testFile(name string) bool {
 	return strings.HasSuffix(name, "_test.go") || strings.HasSuffix(name, "_test.py") ||

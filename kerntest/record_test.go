@@ -15,7 +15,7 @@ import (
 	"kern/kerntest"
 )
 
-// The hot tests of README.md "Hot tests": an I/O module met against the real
+// The hot tests of docs/tests.md "Hot tests": an I/O module met against the real
 // service records each answer beside the expectation it met, and a reader's
 // fake answers from the recording, says when it is stale, and refuses one
 // that no longer fits. The real service here is a component of the test's

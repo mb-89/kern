@@ -8,7 +8,7 @@ import (
 // Writes answers the files the tool call writes, each absolute: relative
 // paths resolve against the call's working directory, else root. A tool that
 // writes no file, or one whose target it cannot be sure of, answers none, so
-// a guard refuses only what it knows a call writes (README.md "Agent tools").
+// a guard refuses only what it knows a call writes (docs/mcp.md "Agent tools").
 //   - Claude Code's Write, Edit and MultiEdit (file_path) and NotebookEdit
 //     (notebook_path); the Copilot CLI's create, edit and str_replace_editor
 //     (path), but str_replace_editor's view, and apply_patch (the files its

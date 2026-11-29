@@ -1,7 +1,7 @@
 // Package form is the templates the checker reads: a template is data,
 // <name>.json, that names the fields a body is filled from, their shapes and
 // a JSON Schema of them, and the checker (package lint) holds a managed file
-// that a template rendered to it (README.md "Templates"). It is no write
+// that a template rendered to it (docs/language-server.md "Templates"). It is no write
 // path: a write to GitHub takes a filled template that the application's
 // template component made and accepts (package filled), never fields kern
 // checks itself.
@@ -19,11 +19,11 @@ import (
 // A template is what the checker holds a rendered managed file to. It is
 // data: the application's own template engine generates it as <name>.json in
 // the templates folder the checker's config names, so kern checks a file
-// without calling that engine (README.md "Templates").
+// without calling that engine (docs/language-server.md "Templates").
 //
 // Its file holds the template's name (form), what it is for (says), each
 // field's shape in order (field_shape) and a JSON Schema 2020-12 of the fields
-// (schema), as a template engine's JSON draft writes them (README.md
+// (schema), as a template engine's JSON draft writes them (docs/language-server.md
 // "Templates" names one), and beside them
 // what kern reads alone: the lines the body opens with (markers), the writes
 // it serves (actions, issue.create or comment.create; none names both) and

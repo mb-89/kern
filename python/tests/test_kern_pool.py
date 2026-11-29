@@ -1,5 +1,5 @@
 """kern.pool: a writer's test meets the pooled expectations of the names it claims, and the completeness check
-holds a wiring's components to every expectation, as kerntest's Module.Meet and Check do in Go (README.md
+holds a wiring's components to every expectation, as kerntest's Module.Meet and Check do in Go (docs/tests.md
 "Expectations")."""
 
 from __future__ import annotations

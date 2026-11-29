@@ -1,4 +1,4 @@
-"""kern's Python tests run with the network cut, as its Go tests do (``offline/``, README.md "Tests").
+"""kern's Python tests run with the network cut, as its Go tests do (``offline/``, docs/tests.md "Tests").
 
 Outside a hot test's run (``KERN_HOT``), the session drops the environment's tokens and the
 cloud session's mark, points every proxy variable at a port nothing listens on, names loopback

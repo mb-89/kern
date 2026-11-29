@@ -1,4 +1,4 @@
-// Package waiting is how a kern test waits without the wall clock (README.md
+// Package waiting is how a kern test waits without the wall clock (docs/tests.md
 // "Tests"): on an event the awaited code gives, with one deadline that fires
 // only where the event never comes. It is the one home of a test's wall-clock
 // deadline: kerntest/waits_test.go refuses time.Sleep, time.After,

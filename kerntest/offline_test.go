@@ -17,7 +17,7 @@ import (
 	"kern/offline"
 )
 
-// kern's suite runs with the network cut (README.md "Tests"): every folder
+// kern's suite runs with the network cut (docs/tests.md "Tests"): every folder
 // of kern's module with a _test.go imports package offline in one of them,
 // so its test binary cuts itself off the network at init.
 

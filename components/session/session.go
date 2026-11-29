@@ -51,7 +51,7 @@ type Options struct {
 	// Now is the clock each line's time comes from: host.Still's where none
 	// is given; the binary's is the host's wall clock (host.Wall), as the
 	// clock's forbid list leaves no component another reader of the system
-	// time (README.md "Forbid lists").
+	// time (docs/tests.md "Forbid lists").
 	Now func() time.Time
 }
 

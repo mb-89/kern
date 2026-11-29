@@ -1,5 +1,5 @@
 """kern.expect, the expectation file, read as kern's Go fake reads it: kerntest/testdata/expect-cases.json
-holds both to the same refusals and matches (README.md "Expectations")."""
+holds both to the same refusals and matches (docs/tests.md "Expectations")."""
 
 from __future__ import annotations
 

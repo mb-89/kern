@@ -9,7 +9,7 @@ dependencies = []
 package = false
 
 [tool.pytest.ini_options]
-# The Python SDK's tests (README.md "Tests"): against the Python fake, no Go, no bus.
+# The Python SDK's tests (docs/tests.md "Tests"): against the Python fake, no Go, no bus.
 testpaths = ["python/tests"]
 
 [dependency-groups]

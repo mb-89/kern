@@ -25,4 +25,4 @@ generators:
     outputs:
       - template/RUNME.sh
       - template/RUNME.ps1
-    unchecked: "SE's se_workflows.py --root template check compares them, but the SE kern's se.lock pins predates the copies it writes; once the pin moves past them, CI can run it"
+    unchecked: "kern's CI runs no SE, so no kern file reruns it: SE's se_workflows.py --root template check compares them with the SE commit each marker names, run by SE when it works on kern"

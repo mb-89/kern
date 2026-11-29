@@ -5,7 +5,7 @@
 // with the command `lsp lint`, the one `<name> lint` and the tests ask, so
 // the editor shows exactly what they find. Reused from quackitect v5
 // (`spec/design_output/lsp.md`): one checker, and the redraw roads open,
-// type, save, close and disk change. kern/README.md "Language server" is its
+// type, save, close and disk change. kern/docs/language-server.md "Language server" is its
 // contract.
 package lsp
 

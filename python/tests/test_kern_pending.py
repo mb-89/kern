@@ -1,5 +1,5 @@
 """kern.pool's pending expectations: a new expectation is pending until its claimer first meets it, its claimer's
-test reports it without failing and its reader's check refuses it, as kerntest's are in Go (README.md "Pending
+test reports it without failing and its reader's check refuses it, as kerntest's are in Go (docs/tests.md "Pending
 expectations")."""
 
 from __future__ import annotations

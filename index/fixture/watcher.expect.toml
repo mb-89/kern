@@ -1,6 +1,6 @@
-# What the watcher's tests expect of the issue reads it relies on (README.md "Expectations"). No
+# What the watcher's tests expect of the issue reads it relies on (docs/tests.md "Expectations"). No
 # line names the component that answers them: an I/O module claims them, and its hot test records
-# the real answers beside this file, in watcher.expect.recorded.json (README.md "Hot tests").
+# the real answers beside this file, in watcher.expect.recorded.json (docs/tests.md "Hot tests").
 # owner and repo are placeholders: the GitHub hot test reads the checkout's home in their place.
 
 # An issue read names the repository, the issue, when it was read, and its title and state.

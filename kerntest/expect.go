@@ -21,7 +21,7 @@ import (
 // Expectations is one component's expectation file, kept beside its tests: what
 // its tests expect of each name it reads and each request it sends, and the
 // names and requests it claims, whose pooled expectations its own tests meet.
-// No line of it names the component on the other side (README.md "Expectations").
+// No line of it names the component on the other side (docs/tests.md "Expectations").
 //
 //	[[expect]]                   # a value it reads
 //	name = "numbers"             # the name it pools under

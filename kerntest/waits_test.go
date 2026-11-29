@@ -14,7 +14,7 @@ import (
 	"testing/fstest"
 )
 
-// No test waits on the wall clock (README.md "Tests"): a time limit under
+// No test waits on the wall clock (docs/tests.md "Tests"): a time limit under
 // test is shortened or faked, and a test waits on an event, with a deadline
 // only as the bound of a wait that fails, kern/waiting's. The check refuses,
 // in every _test.go of kern, a time.Sleep, a time.After, a time.NewTimer and

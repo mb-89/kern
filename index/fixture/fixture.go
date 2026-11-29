@@ -158,7 +158,7 @@ type watchIn struct {
 
 // Watcher reads issues of an outside tracker through names alone: the reader
 // whose expectations of the issue reads an I/O module's hot test answers
-// with real recordings (watcher.expect.toml, README.md "Hot tests").
+// with real recordings (watcher.expect.toml, docs/tests.md "Hot tests").
 var Watcher = index.Declare("watcher", "Watches issues.",
 	Issue,
 	index.Derived("titles", []string{}, "Each issue read, as <number> <state>: <title>, in key order.", func(in watchIn) ([]string, error) {

@@ -543,7 +543,7 @@ func TestARestoredBootTellsNoStaleDeadCore(t *testing.T) {
 	}
 }
 
-// The lean routing through the built binary and the real core (README.md
+// The lean routing through the built binary and the real core (docs/mcp.md
 // "Agent tools"): `kern hook` denies a write to a managed file in the shape
 // each host reads, with exit code 2 and the reason on stderr, naming the files
 // module's tools; a write elsewhere passes with nothing printed and exit 0.

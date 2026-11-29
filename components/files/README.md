@@ -77,7 +77,7 @@ config = { folders = ["docs", "notes"] }
 ## Commands and the door
 
 The module serves its verbs to an agent through four commands, whose request ports are bound to its
-own verbs (`index.RequestPort.Self`), so the [MCP door](../../README.md#the-mcp-door) serves them as
+own verbs (`index.RequestPort.Self`), so the [MCP door](../../docs/mcp.md#the-mcp-door) serves them as
 the tools `files` (reads) and `files_write` (writes), named after the instance:
 
 | command | tool | what |
@@ -127,14 +127,14 @@ The module guards the host's `PreToolUse` (`index.Guards`): a tool call that wri
 or a managed folder or one that holds one, is denied, and its reason names the files it writes,
 the managed folders and the tools above, `files read` first; every other call passes. What a call
 writes is `host.ToolCall.Writes`, from Claude Code's and the Copilot CLI's tools and a parsed shell
-command ([kern's README "Agent tools"](../../README.md#agent-tools)). Writes into kern's own folder
+command ([kern's docs/mcp.md "Agent tools"](../../docs/mcp.md#agent-tools)). Writes into kern's own folder
 `.se/` always pass, and without a started instance nothing is refused.
 
 The guard also answers a Grep or a Glob over a managed folder from the model, as the deny's reason,
 so the native tool does not run; on any doubt (an unwatched model, a scope past the managed
 folders, an argument or pattern it does not answer, a file held by hash alone that a Grep would
 read, more than 1000 answers) it lets the native tool read the disk
-([kern's README "Searches answered from the model"](../../README.md#searches-answered-from-the-model)).
+([kern's docs/mcp.md "Searches answered from the model"](../../docs/mcp.md#searches-answered-from-the-model)).
 
 ## In step with the disk
 
@@ -162,7 +162,7 @@ Reused from quackitect v4 (`src/engine/indexwatch.go`) and v5 (`src/modules/file
 
 ## The forbid list
 
-Every I/O module declares what only it may use (kern's README "Forbid lists"). The files module's
+Every I/O module declares what only it may use (kern's docs/tests.md "Forbid lists"). The files module's
 list is `files.Forbids`: the direct file writes of Go's package `os` and their Python
 counterparts, declared with `index.Forbids` on its config `folders` (`on = "folders"`). They are
 forbidden to every other component on the managed folders: `kern forbids` refuses a component's

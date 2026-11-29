@@ -1,4 +1,4 @@
-# What the clerk's tests expect of the request it posts each word with (README.md "Expectations").
+# What the clerk's tests expect of the request it posts each word with (docs/tests.md "Expectations").
 # No line names the component that answers it: ledger claims it, in ledger.expect.toml.
 
 # A line is answered with where it stands: some whole number.
