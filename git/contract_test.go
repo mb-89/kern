@@ -324,3 +324,194 @@ func TestArchiveHoldsATagsFilesAsItHoldsThem(t *testing.T) {
 		}
 	})
 }
+
+// samePath says whether two paths name one folder, however git spells it
+// (unclean, slash-separated, behind a link).
+func samePath(a, b string) bool {
+	clean := func(p string) string {
+		p, _ = filepath.Abs(filepath.FromSlash(p))
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			p = real
+		}
+		return filepath.Clean(p)
+	}
+	return clean(a) == clean(b)
+}
+
+// files answers the files under root as a repository's working tree holds
+// them, by their slash-separated path, without .git.
+func files(t *testing.T, root string) map[string]string {
+	t.Helper()
+	got := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if e.IsDir() && e.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if e.Type().IsRegular() {
+			data, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(root, p)
+			got[filepath.ToSlash(rel)] = string(data)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// clone --quiet --no-checkout copies a repository: its branches as origin's,
+// its tags, its current branch as the clone's, origin's URL the source; the
+// working tree and the index stay empty, so diff names every file deleted. checkout --quiet --detach <tag> then
+// holds the tag's files, a file it lacks gone, and HEAD names the tag's commit
+// alone: a commit there moves HEAD, no branch.
+func TestCloneWithoutCheckoutThenCheckoutDetached(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		src := d.project(map[string]string{"go.mod": "module app\n", "lib/a.go": "package lib\n"})
+		d.must(src, "tag", "v1")
+		v1 := strings.TrimSpace(d.must(src, "rev-parse", "HEAD"))
+		write(t, src, "lib/a.go", "package lib\n// two\n")
+		write(t, src, "lib/new/b.go", "package new\n")
+		d.must(src, "add", "-A")
+		d.must(src, append(identity, "commit", "-q", "-m", "two")...)
+		d.must(src, "update-ref", "refs/heads/feat", "HEAD")
+		two := strings.TrimSpace(d.must(src, "rev-parse", "HEAD"))
+
+		parent := t.TempDir()
+		if out := d.must(parent, "clone", "--quiet", "--no-checkout", src, "k"); out != "" {
+			t.Fatalf("a quiet clone says %q", out)
+		}
+		k := filepath.Join(parent, "k")
+		refs := map[string]string{}
+		for _, line := range split(d.must(k, "for-each-ref", "--format=%(refname) %(objectname)")) {
+			name, id, _ := strings.Cut(line, " ")
+			refs[name] = id
+		}
+		want := map[string]string{"refs/heads/main": two, "refs/remotes/origin/HEAD": two,
+			"refs/remotes/origin/feat": two, "refs/remotes/origin/main": two, "refs/tags/v1": v1}
+		if !reflect.DeepEqual(refs, want) {
+			t.Fatalf("the clone's refs are %v, want %v", refs, want)
+		}
+		if got := strings.TrimSpace(d.must(k, "rev-parse", "HEAD")); got != two {
+			t.Fatalf("the clone's HEAD is %q, want %q", got, two)
+		}
+		if url := strings.TrimSpace(d.must(k, "remote", "get-url", "origin")); !samePath(url, src) {
+			t.Fatalf("the clone's origin is %q, not %s", url, src)
+		}
+		if got := files(t, k); len(got) != 0 {
+			t.Fatalf("a clone without checkout holds %v", got)
+		}
+		if got, want := split(d.must(k, "diff", "--name-only", "HEAD", "--")), []string{"go.mod", "lib/a.go", "lib/new/b.go"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("a clone without checkout differs from HEAD in %v, want %v: every file deleted", got, want)
+		}
+
+		d.must(k, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", two)
+		if got, want := files(t, k), map[string]string{"go.mod": "module app\n",
+			"lib/a.go": "package lib\n// two\n", "lib/new/b.go": "package new\n"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("checkout of the second commit holds %v, want %v", got, want)
+		}
+		d.must(k, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", "v1")
+		if got, want := files(t, k), map[string]string{"go.mod": "module app\n", "lib/a.go": "package lib\n"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("checkout of v1 holds %v, want %v", got, want)
+		}
+		if _, err := os.Stat(filepath.Join(k, "lib", "new")); !os.IsNotExist(err) {
+			t.Fatalf("the folder checkout emptied is still there: %v", err)
+		}
+		if got := strings.TrimSpace(d.must(k, "rev-parse", "HEAD")); got != v1 {
+			t.Fatalf("HEAD after checkout of v1 is %q, want %q", got, v1)
+		}
+		if got := split(d.must(k, "diff", "--name-only", "HEAD", "--")); len(got) != 0 {
+			t.Fatalf("after checkout the tree differs from HEAD in %v", got)
+		}
+		d.must(k, append(identity, "commit", "-q", "--allow-empty", "-m", "detached")...)
+		if head := strings.TrimSpace(d.must(k, "rev-parse", "HEAD")); head == v1 || head == two {
+			t.Fatalf("a commit on a detached HEAD left it at %q", head)
+		}
+		if got := strings.TrimSpace(d.must(k, "rev-parse", "main")); got != two {
+			t.Fatalf("a commit on a detached HEAD moved main to %q", got)
+		}
+		d.must(k, "checkout", "--quiet", "main")
+		d.must(k, append(identity, "commit", "-q", "--allow-empty", "-m", "on main")...)
+		if head, main := d.must(k, "rev-parse", "HEAD"), d.must(k, "rev-parse", "main"); head != main || strings.TrimSpace(main) == two {
+			t.Fatalf("a commit after checkout of main is at %q, main at %q", head, main)
+		}
+	})
+}
+
+// clone without --no-checkout holds the source's files, tracked as they are;
+// it refuses, with exit code 128, a source that is no repository and a folder
+// that holds files.
+func TestCloneChecksOutAndRefusesWhatGitRefuses(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		src := d.project(map[string]string{"go.mod": "module app\n", "lib/a.go": "package lib\n"})
+		parent := t.TempDir()
+		d.must(parent, "clone", "-q", src, "k")
+		k := filepath.Join(parent, "k")
+		if got, want := files(t, k), map[string]string{"go.mod": "module app\n", "lib/a.go": "package lib\n"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("the clone holds %v, want %v", got, want)
+		}
+		if got := split(d.must(k, "diff", "--name-only", "HEAD", "--")); len(got) != 0 {
+			t.Fatalf("the clone's tree differs from HEAD in %v", got)
+		}
+		if got := split(d.must(k, "ls-files", "--others", "--exclude-standard")); len(got) != 0 {
+			t.Fatalf("the clone leaves %v untracked", got)
+		}
+		for name, args := range map[string][]string{
+			"a missing source":        {"clone", "-q", filepath.Join(parent, "nothing"), "z"},
+			"a folder holding files":  {"clone", "-q", src, "k"},
+			"a revision that is none": {"-C", "k", "checkout", "-q", "--detach", "nothing"},
+		} {
+			_, err := d.run(parent, nil, args...)
+			var refused *git.Error
+			if !errors.As(err, &refused) || refused.Code != 128 {
+				t.Fatalf("%s answers %v", name, err)
+			}
+		}
+	})
+}
+
+// checkout refuses, with exit code 1 and changing nothing, a move that would
+// overwrite a tracked file changed on disk or an untracked file; a change the
+// move keeps is carried along.
+func TestCheckoutRefusesToOverwriteALocalChange(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.project(map[string]string{"a.txt": "a\n", "b.txt": "b\n"})
+		d.must(root, "tag", "v1")
+		write(t, root, "a.txt", "a two\n")
+		d.must(root, "add", "-A")
+		d.must(root, append(identity, "commit", "-q", "-m", "two")...)
+		write(t, root, "a.txt", "mine\n")
+		_, err := d.run(root, nil, "checkout", "-q", "--detach", "v1")
+		var refused *git.Error
+		if !errors.As(err, &refused) || refused.Code != 1 || !strings.Contains(refused.Stderr, "a.txt") {
+			t.Fatalf("checkout over a changed file answers %v", err)
+		}
+		if got := files(t, root)["a.txt"]; got != "mine\n" {
+			t.Fatalf("the refused checkout left a.txt %q", got)
+		}
+		write(t, root, "a.txt", "a two\n")
+		write(t, root, "b.txt", "b mine\n")
+		d.must(root, "checkout", "-q", "--detach", "v1")
+		if got, want := files(t, root), map[string]string{"a.txt": "a\n", "b.txt": "b mine\n"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("checkout of v1 holds %v, want %v", got, want)
+		}
+
+		other := d.project(map[string]string{"a.txt": "a\n"})
+		d.must(other, "tag", "one")
+		write(t, other, "c.txt", "c\n")
+		d.must(other, "add", "-A")
+		d.must(other, append(identity, "commit", "-q", "-m", "two")...)
+		d.must(other, "checkout", "-q", "--detach", "one")
+		write(t, other, "c.txt", "untracked\n")
+		_, err = d.run(other, nil, "checkout", "-q", "main")
+		if !errors.As(err, &refused) || refused.Code != 1 || !strings.Contains(refused.Stderr, "c.txt") {
+			t.Fatalf("checkout over an untracked file answers %v", err)
+		}
+	})
+}
