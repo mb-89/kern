@@ -28,10 +28,11 @@ type InstanceInfo struct {
 }
 
 // PortInfo is one port and the name the wiring binds it to; an input left
-// built-in has none.
+// built-in has none. Writer is, on an input, the output that writes its name,
+// instance.port; "" where no instance's output does (a config key, built-in).
 type PortInfo struct {
 	Port
-	Name string
+	Name, Writer string
 }
 
 // RequestInfo is one request port and the verb, instance.verb, the wiring binds it to.
@@ -76,7 +77,11 @@ func (b *builder) catalog() Catalog {
 		in := b.ix.insts[name]
 		info := InstanceInfo{Name: name, Component: in.comp.Name(), Help: in.comp.Help(), IO: in.comp.IO(), Enabled: in.enabled, Verbs: in.comp.Verbs()}
 		for _, p := range in.comp.Inputs() {
-			info.Inputs = append(info.Inputs, PortInfo{Port: p, Name: in.in[p.Port]})
+			name, writer := in.in[p.Port], ""
+			if n := b.ix.names[name]; n != nil && n.inst != "" {
+				writer = n.writer
+			}
+			info.Inputs = append(info.Inputs, PortInfo{Port: p, Name: name, Writer: writer})
 		}
 		for _, p := range in.comp.Outputs() {
 			info.Outputs = append(info.Outputs, PortInfo{Port: p, Name: in.out[p.Port]})
