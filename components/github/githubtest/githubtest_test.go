@@ -81,10 +81,12 @@ component = "filer"
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := strings.Replace(string(data), `number = 1, url = "https://github.com/owner/repo/issues/1" }
+	// A Windows checkout writes the fixture with CRLF: the case reads it as LF.
+	plain := strings.ReplaceAll(string(data), "\r\n", "\n")
+	text := strings.Replace(plain, `number = 1, url = "https://github.com/owner/repo/issues/1" }
 exact = ["ask", "answer.repo"]`, `number = 2, url = "https://github.com/owner/repo/issues/2" }
 exact = ["ask", "answer.repo", "answer.number"]`, 1)
-	if text == string(data) {
+	if text == plain {
 		t.Fatal("the case changes nothing in the filer's file")
 	}
 	wrong := filepath.Join(t.TempDir(), "filer.expect.toml")
