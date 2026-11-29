@@ -118,6 +118,8 @@ def test_declarations_are_refused_as_go_refuses_them() -> None:
         d = declaration.parse(k["text"].encode())
         assert d.forbids == k["forbids"], k["name"]
         assert (d.forbids_on, d.writes) == (k.get("on", ""), k.get("writes")), k["name"]
+        served = {p: [o.serve, o.mcp] for p, o in d.outputs.items() if o.serve or o.mcp}
+        assert served == k.get("serve", {}), k["name"]
     h = v["hash"]
     assert declaration.digest(h["text"].encode()) == declaration.digest(h["same_as"].encode())
     assert declaration.digest(b"").startswith("sha256:")

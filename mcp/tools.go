@@ -48,6 +48,9 @@ type Tool struct {
 	// OpenWorld is set where the tool may read outside services: every
 	// tool that runs a component's command.
 	OpenWorld bool
+	// Served is the output a served tool reads (index.Port.Serve); nil for
+	// every other tool.
+	Served *Served
 }
 
 // Entry is one part of the greeting: a name the catalog's instances write,
@@ -65,7 +68,8 @@ var toolName = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 func ToolName(instance string) string { return strings.ReplaceAll(instance, "-", "_") }
 
 // Tools answers the door's tools for the catalog: status, the greeting where
-// the application names one, one tool per switched-on instance that offers
+// the application names one, one tool per output a switched-on instance
+// serves under one name (ServedOf), named after it in snake_case, one tool per switched-on instance that offers
 // read-only commands (index.CommandDecl.ReadOnly), named after the instance
 // in snake_case (ToolName), and one per switched-on instance that offers
 // writing commands (index.CommandDecl.Writes), named the same with
@@ -74,7 +78,7 @@ func ToolName(instance string) string { return strings.ReplaceAll(instance, "-",
 // It is the door's catalog check: it refuses a read-only or writing command
 // without an MCP description (index.CommandDecl.MCP), a writing command of an
 // instance that has no request to write through, an instance whose tool name
-// is none or takes one of the door's own or another tool's, and a greeting
+// or a served output's is none or takes one of the door's own or another tool's, and a greeting
 // entry that is a command not declared read-only. A greeting entry the
 // catalog lacks is left out, so a checkout that wires less greets with less.
 func Tools(app string, c index.Catalog, greeting []string) ([]Tool, error) {
@@ -176,6 +180,17 @@ func Tools(app string, c index.Catalog, greeting []string) ([]Tool, error) {
 			fmt.Fprintf(&b, "\n- `%s`: %s Usage: `%s`", ci.Name, strings.TrimSpace(ci.MCP), oneLine(ci.Usage))
 		}
 		tools = append(tools, Tool{Name: name, Title: app + " " + n + " (writes)", Description: b.String(), Instance: n, Commands: writing[n], Writes: true, OpenWorld: true})
+	}
+	for _, sv := range ServedOf(c) {
+		sv := sv
+		name := ToolName(sv.Name)
+		if by, ok := taken[name]; ok || !toolName.MatchString(name) {
+			errs = append(errs, fmt.Sprintf("output %s of instance %s is served as %s, and %q is no tool name of its own%s: serve it under another name", sv.Port, sv.Instance, sv.Name, name, takenBy(by)))
+			continue
+		}
+		taken[name] = "output " + sv.Port + " of instance " + sv.Instance + "'s served tool"
+		desc := fmt.Sprintf("%s %s Reads it as it stands, live from the core, and changes nothing: `role` keeps the entries of one role, `head` the first entries, `json` answers it as JSON.", strings.TrimSpace(sv.Help), strings.TrimSpace(sv.MCP))
+		tools = append(tools, Tool{Name: name, Title: app + " " + sv.Name, Description: desc, Instance: sv.Instance, Served: &sv})
 	}
 	if len(errs) > 0 {
 		return tools, fmt.Errorf("the MCP door's catalog check: %s", strings.Join(errs, "; "))

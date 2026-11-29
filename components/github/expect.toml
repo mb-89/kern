@@ -30,3 +30,7 @@ verb = "issue-list"
 [[claim]]
 name = "github.pull-list"
 verb = "pull-list"
+
+[[claim]]
+name = "github.open-list"
+verb = "open-list"

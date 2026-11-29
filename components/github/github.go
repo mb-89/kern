@@ -208,6 +208,7 @@ var (
 	commentsOut   = index.Family("comments", Snapshot{}, "The comments of each issue or pull request read, every page, at <owner>.<repo>.<number>, with the time they were read.")
 	issueListsOut = index.Family("issue-lists", List{}, "Each list of a repository's issues read, every page, at <owner>.<repo>.<state>[.<label>...], with the time it was read.")
 	pullListsOut  = index.Family("pull-lists", List{}, "Each list of a repository's pull requests read, every page, at <owner>.<repo>.<state>, with the time it was read.")
+	openListsOut  = index.Family("open-lists", Open{}, "Each repository's open issues and open pull requests read, every page of each, at <owner>.<repo>, with the time they were read and the time the cheap check last found them current.")
 	outboxOut     = index.Family("outbox", Step{}, "The relay's reads waiting for the session's GitHub tool, at <verb>.<key>: the next page's call where a read is paged.")
 	backendOut    = index.Output("backend", "", "The backend chosen at start: token, proxy or relay.")
 )
@@ -261,7 +262,7 @@ func New(o Options) *GitHub {
 		index.Config("pace-max", "60s", "The longest rate-limit wait the token and proxy backends sit out; a longer one fails the read."),
 		index.Config("step-wait", "60m", "The longest a step of the verb step waits for the session's tool answer; a step asks its own wait up to it."),
 		index.Config("tell-wait", "300ms", "How long the hook of a tool answer that answered a step waits for the next step to be asked, so it tells that one."),
-		issuesOut, pullsOut, checksOut, commentsOut, issueListsOut, pullListsOut, outboxOut, backendOut,
+		issuesOut, pullsOut, checksOut, commentsOut, issueListsOut, pullListsOut, openListsOut, outboxOut, backendOut,
 		index.Inlet(g.start),
 		index.Reacts(g.second),
 		index.Hears(g.hear),
@@ -283,6 +284,9 @@ func New(o Options) *GitHub {
 			return g.list(l, r)
 		}))
 	}
+	parts = append(parts, index.Verb(openVerb, "Lists a repository's open issues and its open pull requests, every page of each: answers both and writes them to open-lists. The token and the proxy send a cheap check first, one item that answers 304 while nothing changed, and read no list page then; the refresh runs the same check.", func(_ context.Context, r OpenRef) (Open, error) {
+		return g.open(r)
+	}))
 	g.Component = index.Declare(Name, "Reaches GitHub, with a token, through the environment's proxy or through the session's GitHub tools, and keeps what it reads as snapshots.", parts...)
 	return g
 }

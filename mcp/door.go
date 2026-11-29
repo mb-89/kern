@@ -199,6 +199,18 @@ func schema(t Tool) map[string]any {
 	if t.Name == StatusTool {
 		return map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}
 	}
+	if t.Served != nil {
+		return map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"role": map[string]any{"type": "string", "description": "keep the entries of this role alone, as the entries name it; every role by default"},
+				"head": map[string]any{"type": "integer", "minimum": 0, "description": "keep the first this many entries, after role; every one by default"},
+				"json": map[string]any{"type": "boolean", "description": "answer the value as JSON, its entries kept as role and head keep them"},
+				"page": page,
+			},
+			"additionalProperties": false,
+		}
+	}
 	if len(t.Commands) == 0 {
 		return map[string]any{"type": "object", "properties": map[string]any{"page": page}, "additionalProperties": false}
 	}
@@ -415,6 +427,8 @@ func (d *door) call(ctx context.Context, t Tool, raw json.RawMessage) *sdk.CallT
 	switch {
 	case t.Name == StatusTool:
 		return d.status(ctx)
+	case t.Served != nil:
+		return d.served(ctx, *t.Served, raw)
 	}
 	var in struct {
 		Command string   `json:"command"`
@@ -449,6 +463,35 @@ func (d *door) call(ctx context.Context, t Tool, raw json.RawMessage) *sdk.CallT
 			return "", failure(CommandFailed, fmt.Sprintf("%s: %s", in.Command, a.Error), "read the command's usage in the tool's description and its answer above")
 		}
 		return answerText(a), nil
+	})
+}
+
+// served answers a served tool's call: the output's name as it stands, read
+// as its arguments say (Render).
+func (d *door) served(ctx context.Context, sv Served, raw json.RawMessage) *sdk.CallToolResult {
+	var in struct {
+		View
+		Page int `json:"page"`
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return failure(CommandFailed, fmt.Sprintf("the arguments are no {\"role\", \"head\", \"json\", \"page\"}: %v", err), "pass the role as text, the head and the page as numbers and json as true or false")
+		}
+	}
+	key := fmt.Sprintf("%s\x00%s\x00%d\x00%t", ToolName(sv.Name), in.Role, in.Head, in.JSON)
+	return d.paged(key, in.Page, func() (string, *sdk.CallToolResult) {
+		if _, failed := d.await(ctx); failed != nil {
+			return "", failed
+		}
+		v, err := d.o.Core.Get(ctx, sv.Wired)
+		if err != nil {
+			return "", failure(CommandFailed, fmt.Sprintf("%s: %v", sv.Name, err), "the status tool says whether the core still runs; call again")
+		}
+		out, err := Render(sv, v, in.View)
+		if err != nil {
+			return "", failure(CommandFailed, err.Error(), "read the tool's description and call again")
+		}
+		return out, nil
 	})
 }
 

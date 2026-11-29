@@ -113,8 +113,8 @@ func (g *GitHub) list(l listKind, r ListRef) (List, error) {
 	return List{}, fmt.Errorf("github %s: the component has not started", l.verb)
 }
 
-// listToken lists through REST, every page, writes the list and holds it for the refresh.
-func (g *GitHub) listToken(rest *rest, l listKind, r ListRef) (List, error) {
+// listPages reads a checked list read through REST, every page, each with its ETag.
+func (c *rest) listPages(l listKind, r ListRef) ([]any, error) {
 	q := url.Values{"state": {r.State}}
 	if len(r.Labels) > 0 {
 		q.Set("labels", strings.Join(r.Labels, ","))
@@ -125,7 +125,12 @@ func (g *GitHub) listToken(rest *rest, l listKind, r ListRef) (List, error) {
 		_, pull := m["pull_request"]
 		return l.port != issueLists.port || !pull
 	}
-	items, err := rest.pages(repoPath(r.Owner, r.Repo)+"/"+l.path, q, keep)
+	return c.pages(repoPath(r.Owner, r.Repo)+"/"+l.path, q, keep)
+}
+
+// listToken lists through REST, every page, writes the list and holds it for the refresh.
+func (g *GitHub) listToken(rest *rest, l listKind, r ListRef) (List, error) {
+	items, err := rest.listPages(l, r)
 	if err != nil {
 		return List{}, fmt.Errorf("github %s %s: %w", l.verb, ListKey(r), err)
 	}

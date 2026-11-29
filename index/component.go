@@ -43,6 +43,14 @@ type Port struct {
 	// Shape is the named JSON shape a declared port carries, such as
 	// github.issues, whose Go type is any; a wire joins only equal shapes.
 	Shape string
+	// Serve is the one name a plain output is served under: kern's command
+	// line verb `<app> <serve>` and its MCP door's tool of that name in
+	// snake_case read it, with the flags --head, --role and --json (kern's
+	// docs/mcp.md "Served outputs"); empty where it is served under none.
+	Serve string
+	// ServeMCP is when an agent reads a served output, as the door's tool
+	// describes it; a served output needs it.
+	ServeMCP string
 }
 
 // Write is one value a run commits to one of its component's outputs.
@@ -522,6 +530,13 @@ func (o *OutPort[T]) Set(v T) Write { return Write{Port: o.port.Port, Value: v} 
 
 func (o *OutPort[T]) declare(c *Component) { c.addOutput(o.port) }
 
+// Served serves the output under the one name name, a command line verb and
+// an MCP tool that read it (Port.Serve), mcp saying when an agent reads it.
+func (o *OutPort[T]) Served(name, mcp string) *OutPort[T] {
+	o.port.Serve, o.port.ServeMCP = name, mcp
+	return o
+}
+
 func (c *Component) addOutput(p Port) {
 	if !portName(p.Port) {
 		c.fail("output %q needs a local name of letters, digits and dashes", p.Port)
@@ -531,6 +546,17 @@ func (c *Component) addOutput(p Port) {
 	}
 	if strings.TrimSpace(p.Help) == "" {
 		c.fail("output %s has no help", p.Port)
+	}
+	switch {
+	case p.Serve == "" && p.ServeMCP != "":
+		c.fail("output %s says when an agent reads it, and is served under no name", p.Port)
+	case p.Serve == "":
+	case !portName(p.Serve):
+		c.fail("output %s is served under %q, which needs letters, digits and dashes", p.Port, p.Serve)
+	case p.Family:
+		c.fail("output %s is a family, and only a plain output is served under one name", p.Port)
+	case strings.TrimSpace(p.ServeMCP) == "":
+		c.fail("output %s is served as %s, and says not when an agent reads it", p.Port, p.Serve)
 	}
 	c.outputs[p.Port] = &p
 }

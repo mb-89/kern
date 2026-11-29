@@ -416,7 +416,7 @@ func TestSubjectTokens(t *testing.T) {
 }
 
 // Go's reader refuses what declarations.json refuses, as Python's does,
-// reads the forbid lists it takes as Python's does, and hashes a declaration's bytes with CRLF read as LF.
+// reads the forbid lists and the served outputs it takes as Python's does, and hashes a declaration's bytes with CRLF read as LF.
 func TestDeclarationsAreRefusedAlike(t *testing.T) {
 	var v struct {
 		Refused []struct {
@@ -428,6 +428,7 @@ func TestDeclarationsAreRefusedAlike(t *testing.T) {
 			Forbids    map[string][]string
 			On         string
 			Writes     []string
+			Serve      map[string][2]string // output: its served name and when an agent reads it
 		} `json:"taken"`
 		Hash struct {
 			Text   string `json:"text"`
@@ -461,6 +462,11 @@ func TestDeclarationsAreRefusedAlike(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, k.Forbids) {
 			t.Errorf("%s: forbids reads %v, and wants %v", k.Name, got, k.Forbids)
+		}
+		for _, o := range c.Outputs() {
+			if got, want := [2]string{o.Serve, o.ServeMCP}, k.Serve[o.Port]; got != want {
+				t.Errorf("%s: output %s is served as %q, and wants %q", k.Name, o.Port, got, want)
+			}
 		}
 		if c.Forbids().On != k.On || !reflect.DeepEqual(c.Writes(), k.Writes) {
 			t.Errorf("%s: on and writes read %q and %v, and want %q and %v", k.Name, c.Forbids().On, c.Writes(), k.On, k.Writes)

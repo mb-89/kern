@@ -42,6 +42,7 @@ launcher, since its working directory need not be the checkout.
 | `greeting` | the names and read-only commands the application names in `cli.Greeting`, read in order; a part the catalog lacks is left out, and with no part there is no greeting tool |
 | `<instance>` | one per switched-on instance with read-only commands, named in snake_case (`mcp.ToolName`: `retro-due` reads `retro_due`): `command`, one of them, `args` and `page`; its description lists each with its `mcp` line and usage |
 | `<instance>_write` | one per switched-on instance with writing commands, its arguments and description as `<instance>`'s: it runs one of them, which writes |
+| `<served>` | one per output a switched-on instance serves under one name, in snake_case (`work-queue` reads `work_queue`): `role`, `head`, `json` and `page`; it reads the output as it stands ([Served outputs](#served-outputs)) |
 
 - **Read-only or writing, command by command.** A command's declaration says `read-only = true`
   where it changes nothing (`index.CommandDecl.ReadOnly`), whatever its class: an interactive
@@ -82,6 +83,39 @@ launcher, since its working directory need not be the checkout.
 - **Tests.** `mcp/door_test.go` drives the door with a fake client, JSON-RPC lines over pipes,
   against a fake core, and `mcp/step_test.go` holds `mcp.Next`'s table. The one contract test with the SDK's own client runs against the built
   binary and the real core: SE's `components/cmd/se/mcp_test.go`.
+
+### Served outputs
+
+A component serves an output under one name, so an agent and a person read it the same way, as
+one tool of the door and one verb of the command line, each with the same flags, instead of
+composing their own reads (kern#62).
+
+- **The declaration.** A plain output says the name it is served under and when an agent reads
+  it: `index.Output(...).Served("work-queue", "<when to use it>")` in Go, `serve = "work-queue"`
+  and `mcp = "..."` under its `[outputs.<port>]` in a `component.toml` (`index.Port.Serve`,
+  `ServeMCP`). Both readers, Go's and Python's, refuse a served family, a served name of other
+  than letters, digits and dashes, a served output without its `mcp` line and an `mcp` line on an
+  output served under no name (`contract/declarations.json`).
+- **The tool** is the served name in snake_case, read-only and closed-world (`mcp.ServedOf`,
+  `mcp.Tools`): its description is the output's help and its `mcp` line, its arguments `role`,
+  `head`, `json` and `page`. A call reads the name the wiring binds the output to from the core
+  (`Core.Get`) and runs no command. The catalog check refuses a served name whose tool takes the
+  door's own or another tool's.
+- **The verb** is `<name> <served> [--root DIR] [--home DIR] [--wait D] [--head N] [--role ROLE]
+  [--json]`: a name the table of verbs lacks is looked up among the outputs the checkout's
+  catalog serves (`cli.Run`), the core started or attached to as `lint` does. A verb of the table
+  wins over a served output of its name, which the door alone then serves. It exits 0 with the
+  value, 2 where it cannot be read or rendered.
+- **How it reads** (`mcp.Render`, `mcp.View`): a value that holds a list of entries, an object
+  with `entries`, each an object with its `role` and mostly a `title`, a `link` and a `next` step
+  (`mcp.Items`), is printed grouped by role in the order the roles first come, each heading with
+  its count. `role` keeps one role's entries, `head` the first N after it, and the text names how
+  many it cut; `json` prints the value as JSON with its entries so kept and every other key as it
+  stands. Any other value is printed as its JSON and refuses `role` and `head`. A value nothing
+  provides yet, or whose writer stopped beating, says so first.
+- **Tests.** `mcp/served_test.go` serves one through the door against the fake core,
+  `cli/served_test.go` runs its verb against a fake read, `index/served_test.go` holds the Go
+  declaration and `contract/declarations.json` both readers.
 
 ### The tool list's size
 
