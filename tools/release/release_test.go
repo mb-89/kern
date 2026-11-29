@@ -335,3 +335,27 @@ func TestOnAWorkBranchTheGuardPassesAChangedInputWhoseKindIsStated(t *testing.T)
 		t.Fatalf("kind unreadable: code %d, %s", code, said)
 	}
 }
+
+// A release's notes name its platforms, then what it carries: the title of the
+// landing it is cut on, its `Integrate <branch>: ` cut off and its body left out.
+func TestTheNotesNameWhatTheLandingCarries(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, Settings), []byte("version = \"4.5.0\"\ndownload = \"releases/download/v{version}\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	platforms := "kern 4.5.0, for linux, darwin and windows on amd64 and arm64. Verify with sha256sum -c SHA256SUMS (README.md \"Release\").\n"
+	for _, tc := range []struct{ landing, want string }{
+		{"Integrate guidance-session-record: A session's guidance record lives in kern as the name family `session/<id>/guidance`.\n\nThe body.",
+			platforms + "\nA session's guidance record lives in kern as the name family `session/<id>/guidance`.\n"},
+		{"Fix: a title of its own", platforms + "\nFix: a title of its own\n"},
+		{"", platforms},
+	} {
+		var out, errs bytes.Buffer
+		if code := run([]string{"notes", "--dir", dir, "--landing", tc.landing}, &out, &errs); code != 0 {
+			t.Fatalf("notes: code %d, %s", code, errs.String())
+		}
+		if out.String() != tc.want {
+			t.Errorf("notes for the landing %q print %q, and want %q", tc.landing, out.String(), tc.want)
+		}
+	}
+}

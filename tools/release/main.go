@@ -4,6 +4,7 @@
 //
 //	go run ./tools/release plan  [--repository OWNER/NAME]   print version=, tag=, repository= and download=
 //	go run ./tools/release build --out DIR                   build the six archives and SHA256SUMS into DIR
+//	go run ./tools/release notes --landing SUBJECT           print the release's notes: its platforms, then what its landing carries
 //	go run ./tools/release guard [--dir DIR]                 refuse a change to the binary's inputs since its released tag
 //	go run ./tools/release api [--dir DIR]                   refuse a break of the public surface the release's kind does not allow
 //	go run ./tools/release consumers --se DIR --candidate REV  run SE's suite against the candidate; refuse a non-breaking release it fails
@@ -205,6 +206,25 @@ func Pack(path, name string, binary []byte) error {
 		err = g.Close()
 	}
 	return errors.Join(err, f.Close())
+}
+
+// Notes are a release's notes: the binary, its version and its platforms,
+// then what it carries, the landing's title, the subject of the landing commit
+// it is cut on with its `Integrate <branch>: ` cut off, where one is given.
+// Each release is cut by the one landing that assigns its version (kern's
+// AGENTS.md "The release"), so its title names what the release brings.
+func Notes(r Release, landing string) string {
+	notes := fmt.Sprintf("%s %s, for linux, darwin and windows on amd64 and arm64. Verify with sha256sum -c SHA256SUMS (README.md \"Release\").\n", r.Binary, r.Version)
+	title, _, _ := strings.Cut(strings.TrimSpace(landing), "\n")
+	if head, rest, ok := strings.Cut(title, ": "); ok && strings.HasPrefix(head, "Integrate ") {
+		if branch := strings.TrimPrefix(head, "Integrate "); branch != "" && !strings.Contains(branch, " ") {
+			title = rest
+		}
+	}
+	if title = strings.TrimSpace(title); title != "" {
+		notes += "\n" + title + "\n"
+	}
+	return notes
 }
 
 // Sums writes SHA256SUMS into dir over the files named, sorted, in the
@@ -424,11 +444,11 @@ func git(dir string, args ...string) (string, error) {
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
-const usage = "usage: release plan [--dir DIR] [--repository OWNER/NAME] | release build [--dir DIR] --out DIR | release guard [--dir DIR]... | " +
+const usage = "usage: release plan [--dir DIR] [--repository OWNER/NAME] | release build [--dir DIR] --out DIR | release notes [--dir DIR] --landing SUBJECT | release guard [--dir DIR]... | " +
 	"release api [--dir DIR] | release consumers [--dir DIR] --se DIR --candidate REV"
 
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "plan" && args[0] != "build" && args[0] != "guard" && args[0] != "api" && args[0] != "consumers") {
+	if len(args) == 0 || (args[0] != "plan" && args[0] != "build" && args[0] != "notes" && args[0] != "guard" && args[0] != "api" && args[0] != "consumers") {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
@@ -444,6 +464,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	repository := fs.String("repository", "", "the repository the release is published into (plan)")
 	out := fs.String("out", "", "the folder the archives and SHA256SUMS go into (build)")
+	landing := fs.String("landing", "", "the subject of the landing commit the release is cut on (notes)")
 	dir := fs.String("dir", ".", "the folder holding release.toml and the binary's package; kern/ by default, an application's own folder for its binary")
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
@@ -475,6 +496,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "version=%s\ntag=%s\nrepository=%s\ndownload=%s\nbinary=%s\n",
 			r.Version, r.Tag, r.Repository, r.Download, r.Binary)
+		return 0
+	case "notes":
+		fmt.Fprint(stdout, Notes(r, *landing))
 		return 0
 	default:
 		if *out == "" {

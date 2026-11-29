@@ -45,7 +45,9 @@ package = "./cmd/kern"
   before the tag"): a failure refuses a release that is not major, and a major one is tagged for
   SE to move to by the upgrade guide. Then it publishes the release `v<version>` under kern's own
   releases, where it does not exist yet, so the push that changes `version` cuts it; a release that exists is never
-  changed. A rerun is `workflow_dispatch`. The release tool reads the tag from `download` and the
+  changed. Its notes, `go run ./tools/release notes --landing <subject>`, name the platforms and
+  then what the release carries: the title of the landing commit it is cut on, since one landing
+  assigns each version. A rerun is `workflow_dispatch`. The release tool reads the tag from `download` and the
   repository from the checkout's origin, and refuses to publish into another repository than the
   one it runs in (`plan --repository`).
 - **An application's release:** an application builds its own binary through the reusable

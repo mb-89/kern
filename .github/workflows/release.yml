@@ -101,6 +101,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - uses: actions/download-artifact@v7
         with:
           name: ${{ needs.build.outputs.binary }}-${{ needs.build.outputs.version }}
@@ -117,7 +122,8 @@ jobs:
             echo "release: $TAG is released already; change release.toml's version to cut the next"
             exit 0
           fi
-          notes="$BINARY $VERSION, for linux, darwin and windows on amd64 and arm64. Verify with sha256sum -c SHA256SUMS (README.md \"Release\")."
+          # The notes name what the release carries: the title of the landing it is cut on.
+          notes="$(go run ./tools/release notes --dir . --landing "$(git log -1 --format=%s "$GITHUB_SHA")")"
           if ! gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "$BINARY $VERSION" --notes "$notes" dist/*; then
             echo "::error::release: GitHub refused release $TAG on $GITHUB_SHA; where a tag ruleset refuses this tag scheme, allow this workflow to create it (Settings > Rules > Rulesets), then run this workflow on main again"
