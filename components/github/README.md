@@ -276,6 +276,14 @@ stand), and the given `the session answers the step` starts the component on the
 each step it stands in its outbox as the session's tool would (`kerntest.Module.Starts`,
 `Fake.OnWrite`, `Fake.Hear`).
 
+`githubtest` exports this module to applications: `githubtest.Module(t)` is the component's
+`kerntest.Module` reaching a fake REST server of its own, which holds the placeholder repository
+`owner/repo` (its issue 1 and its comment) and takes the issue and the comment a write files.
+An application meets its readers of the component's names against it, `githubtest.Module(t).Meet(pool)`,
+and loads it in its wiring's check (`kerntest.Check`, `kerntest.CheckShared`), so it never fakes the
+component; `githubtest.NewServer(t)` names what the server took (`Posted`), and
+`githubtest.Reaching(api, ...)` is the module reaching another API, the hot test's GitHub.
+
 ## Tests
 
 `proxy_test.go` holds the proxy backend to a fake proxy that adds the credentials to REST and

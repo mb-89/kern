@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"kern/v4/components/github"
-	"kern/v4/filled"
+	"kern/v4/components/github/githubtest"
 	"kern/v4/git"
 	"kern/v4/home"
 	"kern/v4/index"
@@ -32,82 +32,9 @@ import (
 var root = filepath.Join("..", "..")
 
 // module is the component as it reaches api with tok, the given "issue 1
-// is read" reading issue 1 of owner/repo there.
+// is read" reading issue 1 of owner/repo there (githubtest.Reaching).
 func module(api string, tok func() (string, error), owner, repo string, now func() time.Time) kerntest.Module {
-	return kerntest.Module{Component: github.Component.Component, File: "expect.toml",
-		Fresh: func() *index.Component {
-			return github.New(github.Options{Proxy: noProxy, Clock: nowClock(now), Token: tok, Cloud: notCloud}).Component
-		},
-		Start: func(f *kerntest.Fake) error {
-			for k, v := range map[string]string{"backend": github.Token, "api": api, "refresh": "0s"} {
-				if err := f.Config(k, v); err != nil {
-					return err
-				}
-			}
-			if err := f.Answer(filled.Port, accept); err != nil {
-				return err
-			}
-			return f.Start("github")
-		},
-		Given: map[string]kerntest.Setup{
-			"issue 1 is read": func(f *kerntest.Fake) error {
-				_, err := f.BeginServe("issue", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
-				return err
-			},
-			"the comments of issue 1 are read": func(f *kerntest.Fake) error {
-				_, err := f.BeginServe("comment-list", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
-				return err
-			},
-		},
-		Starts: map[string]kerntest.Setup{"the session answers the step": session}}
-}
-
-// accept is the application's template component as a write's module
-// meets it: it accepts every filled template, answering its template, its
-// title and its document as the filled value names them.
-func accept(req any) (any, error) {
-	var r filled.Request
-	if err := index.Recode(req, &r); err != nil {
-		return nil, err
-	}
-	m, _ := r.Filled.(map[string]any)
-	a := filled.Accepted{Version: "1"}
-	a.Template, _ = m["template"].(string)
-	a.Document, _ = m["document"].(string)
-	if title, ok := m["title"].(string); ok {
-		a.Title = &title
-	}
-	return a, nil
-}
-
-// session starts the component on the relay and answers each step it
-// stands in its outbox as the session's GitHub tool would, by a PostToolUse:
-// an issue_read of an issue with its number and the title "a title", any
-// other tool with its input.
-func session(f *kerntest.Fake) error {
-	for k, v := range map[string]string{"backend": github.Relay, "step-wait": "10s"} { // a step no answer reaches fails, not hangs
-		if err := f.Config(k, v); err != nil {
-			return err
-		}
-	}
-	if err := f.Start("github"); err != nil {
-		return err
-	}
-	f.OnWrite(func(w index.Write) {
-		s, ok := w.Value.(github.Step)
-		if w.Port != "outbox" || w.Gone || !ok {
-			return
-		}
-		var answer any = s.Input
-		if s.Tool == "issue_read" {
-			answer = map[string]any{"number": s.Input["issue_number"], "title": "a title"}
-		}
-		text, _ := json.Marshal(answer)
-		use, _ := json.Marshal(map[string]any{"hook_event_name": github.PostToolUse, "tool_name": "mcp__github__" + s.Tool,
-			"tool_input": s.Input, "tool_response": []any{map[string]any{"type": "text", "text": string(text)}}})
-		_ = f.Hear(github.PostToolUse, use) // a refused answer leaves the step waiting, and the expectation fails on it
-	})
-	return nil
+	return githubtest.Reaching(api, tok, owner, repo, now)
 }
 
 // hotOf is the component's hot test reaching api with tok: the readers'
