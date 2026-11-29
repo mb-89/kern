@@ -164,6 +164,7 @@ answer, never one asked before it.
 | `comment-list` | the same | the snapshot of every comment of the issue or pull request, every page |
 | `issue-list` | `{"owner", "repo", "state", "labels"}` | the list of the repository's issues in that state carrying every label |
 | `pull-list` | `{"owner", "repo", "state"}` | the list of the repository's pull requests in that state |
+| `open-list` | `{"owner", "repo"}` | the repository's open issues and open pull requests, every page of each ([Open lists](#open-lists)) |
 | `step` | `github.step` | `github.step-answer`, the tool's answer |
 | `issue-create`, `issue-comment` | a filled template the template component accepts ([Writes](#writes-filled-templates-only)) | `github.written` |
 
@@ -191,6 +192,7 @@ component = "github"
 "github.comments" = "github/comments/<key>"
 "github.issue-lists" = "github/issue-lists/<key>"
 "github.pull-lists" = "github/pull-lists/<key>"
+"github.open-lists" = "github/open-lists/<key>"
 "github.outbox" = "github/outbox/<key>"
 "<component>.<request port>" = "github.issue"
 "<component>.<request port>" = "github.step"
@@ -201,6 +203,26 @@ An outbox entry stands at `<verb>.<key>`, a step's at `step.<tool>.<hash of its 
 off with `enabled = false`: it then looks for no token and hears nothing, and its names read their
 built-in values.
 
+## Open lists
+
+The verb `open-list` lists what is open in one repository whole: its open issues (without the pull
+requests GitHub's issues list holds) and its open pull requests, every page of each. It answers
+`{"repo", "read", "checked", "via", "issues", "pulls"}`, which stands at `<owner>.<repo>` in
+`open-lists`: `read` is when the lists were read, `checked` when the cheap check last found them
+current.
+
+- **The cheap check.** The token and the proxy first read one item, the repository's issue or pull
+  request updated last in any state (`issues?state=all&sort=updated&direction=desc&per_page=1`),
+  with its ETag. Any change to one, opened, closed, edited, labelled or commented on, makes it the
+  one updated last and changes that page. Where the check answers `304` and the open lists stand,
+  they are answered as they stand, checked now: one request, no quota, no list page read. Else
+  both lists are read, each page with its own ETag.
+- **The refresh** runs the same check every `refresh`, so an unchanged repository costs it one
+  request.
+- **The relay** asks both lists at once, `list_issues` and `list_pull_requests` in the state open,
+  so both stand in `outbox`; a list younger than `refresh` is answered as it stands, the relay's
+  check.
+
 ## Its forbid list
 
 The component forbids every other component reaching GitHub past it (`github.Forbidden`, kern's
@@ -210,7 +232,7 @@ README "Forbid lists"): the command `gh`, the host `api.github.com`, and the imp
 ## Claims and its hot test
 
 `expect.toml` claims `github.issues` and the read verbs' requests, `github.issue`, `github.pull`,
-`github.check-runs`, `github.comment-list`, `github.issue-list` and `github.pull-list`; `step`,
+`github.check-runs`, `github.comment-list`, `github.issue-list`, `github.pull-list` and `github.open-list`; `step`,
 which only the relay runs, and the write verbs `issue-create` and `issue-comment`, whose hot test
 would write to GitHub, are claimed by none. `hot_test.go` meets every expectation the
 checkout's readers pool under them, against the fake REST server in the normal suite and against
@@ -240,7 +262,9 @@ single read and on a later page, paged issue, pull-request and comment reads), t
 PostToolUse payloads shaped as a cloud session's hook hands them (list_issues' cursor pages,
 list_pull_requests' and get_comments' numbered pages, a list heard whole without being asked), and
 both through the real core, from the
-hook's post to a client's read of the snapshot name. `step_test.go` holds the verb `step` and the
+hook's post to a client's read of the snapshot name. `open_test.go` holds `open-list`: the token's check, answered `304` on an unchanged repository, read
+alone on the refresh, and the lists read again once it changes, and the relay's two steps at once.
+`step_test.go` holds the verb `step` and the
 telling: a step waits for the tool use that matches it and answers that tool's answer, and the hook
 of an answer tells the next step as the host's hook JSON. `write_test.go` holds the writes against a fake
 template component that answers `accept`: the accepted title and document filed byte for byte, the

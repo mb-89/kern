@@ -113,13 +113,28 @@ func (c *rest) get(path string) (any, error) {
 	return body, err
 }
 
-// page reads one path, with its ETag where it holds one, waiting out a rate
-// limit up to paceMax each time and attempts times in all; it answers the
-// body and whether its Link header names a next page.
+// unchanged says whether path answers 304 to the ETag it holds: a request
+// that costs no quota where it does. A path it holds no ETag for, or one
+// whose answer carries none, is changed.
+func (c *rest) unchanged(path string) (bool, error) {
+	_, _, same, err := c.fetch(path)
+	return same, err
+}
+
+// page reads one path, as fetch does, without whether it was unchanged.
 func (c *rest) page(path string) (any, bool, error) {
+	body, next, _, err := c.fetch(path)
+	return body, next, err
+}
+
+// fetch reads one path, with its ETag where it holds one, waiting out a rate
+// limit up to paceMax each time and attempts times in all; it answers the
+// body, whether its Link header names a next page and whether GitHub
+// answered 304, the body being the one it held.
+func (c *rest) fetch(path string) (any, bool, bool, error) {
 	for attempt := 1; ; attempt++ {
 		if err := c.paced("GET " + path); err != nil {
-			return nil, false, err
+			return nil, false, false, err
 		}
 		c.mu.Lock()
 		prev, held := c.cache[path]
@@ -128,7 +143,7 @@ func (c *rest) page(path string) (any, bool, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.api+path, nil)
 		if err != nil {
 			cancel()
-			return nil, false, err
+			return nil, false, false, err
 		}
 		req.Header.Set("Accept", "application/vnd.github+json")
 		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -139,21 +154,21 @@ func (c *rest) page(path string) (any, bool, error) {
 		resp, err := c.client.Do(req)
 		if err != nil {
 			cancel()
-			return nil, false, fmt.Errorf("GET %s: %w", path, err)
+			return nil, false, false, fmt.Errorf("GET %s: %w", path, err)
 		}
 		body, err := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		cancel()
 		if err != nil {
-			return nil, false, fmt.Errorf("GET %s: %w", path, err)
+			return nil, false, false, fmt.Errorf("GET %s: %w", path, err)
 		}
 		switch {
 		case resp.StatusCode == http.StatusNotModified && held:
-			return prev.body, prev.next, nil
+			return prev.body, prev.next, true, nil
 		case resp.StatusCode == http.StatusOK:
 			var v any
 			if err := json.Unmarshal(body, &v); err != nil {
-				return nil, false, fmt.Errorf("GET %s: the answer is no JSON: %w", path, err)
+				return nil, false, false, fmt.Errorf("GET %s: the answer is no JSON: %w", path, err)
 			}
 			next := hasNext(resp.Header.Get("Link"))
 			if etag := resp.Header.Get("ETag"); etag != "" {
@@ -161,14 +176,14 @@ func (c *rest) page(path string) (any, bool, error) {
 				c.cache[path] = cached{etag: etag, body: v, next: next}
 				c.mu.Unlock()
 			}
-			return v, next, nil
+			return v, next, false, nil
 		}
 		pace, limited := c.limit(resp)
 		if !limited {
-			return nil, false, fmt.Errorf("GET %s: %s: %.200s", path, resp.Status, body)
+			return nil, false, false, fmt.Errorf("GET %s: %s: %.200s", path, resp.Status, body)
 		}
 		if attempt == attempts {
-			return nil, false, fmt.Errorf("GET %s: %s, rate limited %d times", path, resp.Status, attempts)
+			return nil, false, false, fmt.Errorf("GET %s: %s, rate limited %d times", path, resp.Status, attempts)
 		}
 		c.mu.Lock()
 		if until := c.clock.Now().Add(pace); until.After(c.until) {
