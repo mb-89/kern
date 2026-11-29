@@ -1,3 +1,5 @@
+// se:template se/go-module 1.0.0
+// The bare application every new application starts from.
 module example.com/app
 
 go 1.25.14

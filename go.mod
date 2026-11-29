@@ -1,3 +1,5 @@
+// se:template se/go-module 1.0.0
+// kern: the Go core every application builds on.
 module kern/v4
 
 go 1.25.14
