@@ -123,8 +123,11 @@ type Core struct {
 	// by instance name: their calls are counted in the use log (usage.go).
 	adhoc map[string]adHoc
 
-	mu         sync.Mutex
-	sessions   map[string]time.Time
+	mu       sync.Mutex
+	sessions map[string]time.Time
+	// guidance is each leased session's guidance record: a note's name to
+	// the digest of its text (guidance.go).
+	guidance   map[string]map[string]string
 	emptySince time.Time
 	lastEvent  time.Time
 	beats      map[string]time.Time
@@ -195,7 +198,7 @@ func Serve(o Options) (*Core, error) {
 		o: o, ix: ix, pid: os.Getpid(), start: o.Clock.Now(), comps: comps,
 		declared: map[string]*index.Component{}, attached: map[string]chan struct{}{},
 		writer: map[string]string{}, types: map[string]map[string]reflect.Type{}, placed: map[string]bool{},
-		sessions: map[string]time.Time{}, beats: map[string]time.Time{}, prev: map[string]uint64{}, calls: map[string]runningCall{},
+		sessions: map[string]time.Time{}, guidance: map[string]map[string]string{}, beats: map[string]time.Time{}, prev: map[string]uint64{}, calls: map[string]runningCall{},
 		done: make(chan struct{}), ended: make(chan struct{}), hooks: map[string]index.CommandInfo{},
 	}
 	for _, h := range o.Wiring.Hooks {
@@ -222,6 +225,9 @@ func Serve(o Options) (*Core, error) {
 			c.writer[out.Name] = in.Name
 			c.types[in.Name][out.Port.Port] = out.Type
 		}
+	}
+	if err := c.guidanceFamily(); err != nil {
+		return nil, fmt.Errorf("kern serve: %w", err)
 	}
 	if c.bus, err = bus.StartWith(instances, o.ReplyWait, o.ReplyDefault, o.Clock.Now); err != nil {
 		return nil, fmt.Errorf("kern serve: %w", err)
@@ -356,6 +362,10 @@ func (c *Core) get(m *nats.Msg) {
 	}
 	if len(m.Data) > 0 && json.Unmarshal(m.Data, &asked) == nil && asked.Name != "" {
 		name = asked.Name
+	}
+	if session, ok := guidanceSession(name); ok {
+		c.readGuidance(m, name, session)
+		return
 	}
 	snap := c.ix.Snapshot()
 	v, err := snap.Read(name)
@@ -547,7 +557,8 @@ func (c *Core) hook(m *nats.Msg) {
 }
 
 // hold takes or renews the session's lease, or returns it where end is set,
-// and counts as an event; an empty session holds nothing. It answers the time
+// with the session's guidance record, and counts as an event; an empty
+// session holds nothing. It answers the time
 // it took.
 func (c *Core) hold(session string, end bool) time.Time {
 	now := c.o.Clock.Now()
@@ -559,6 +570,7 @@ func (c *Core) hold(session string, end bool) time.Time {
 	}
 	if end {
 		delete(c.sessions, session)
+		delete(c.guidance, session)
 		if len(c.sessions) == 0 {
 			c.emptySince = now
 		}

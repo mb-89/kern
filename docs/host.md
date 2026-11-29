@@ -36,6 +36,14 @@ bare run with `cli.Bare`, and the help renders them all.
   `hook.SessionEnd` returns it; `call.core.lease`, `{"session_id": <id>, "end"?: true}`, does the
   same without a host's event, as the MCP door holds its session. A component beats on `lease.<i>` every 5 s; a placed instance's
   names read `stale` once three beats are missed.
+- **The guidance record.** The core holds, per session, the guidance notes the session was
+  printed, each by its name and the digest of its text, so a tool prints each note once (SE's
+  docs/guidance.md "Once per session"). It is the name family `session/<id>/guidance`, which the
+  core alone writes: `get` reads it as a list of `{"name", "digest"}`, by name, empty while none
+  stands. `call.core.guidance`, `{"session_id": <id>, "clear"?: true, "notes"?: [{"name",
+  "digest"}]}`, clears the record first where asked (a compaction), then sets each note's digest,
+  and answers the record; a write for a session that holds no lease is refused. The record ends
+  with the session's lease, and a wiring whose instance writes the family does not serve.
 - **Placements.** A wiring instance with `command = [...]` runs in a process of its own, started
   with `CORE_BUS`, `CORE_USER` and `CORE_TOKEN`; it commits on `commit.<i>` and the core checks
   each write against the component's declaration. A Go component placed out of process may
