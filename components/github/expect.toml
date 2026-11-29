@@ -7,6 +7,25 @@
 name = "github.issues"
 port = "issues"
 
+# The families an application's derivations read whole, names they share with it
+# (kerntest.SharedNames), so a reader's expectation of them is met here too.
+
+[[claim]]
+name = "github.pulls"
+port = "pulls"
+
+[[claim]]
+name = "github.checks"
+port = "checks"
+
+[[claim]]
+name = "github.issue-lists"
+port = "issue-lists"
+
+[[claim]]
+name = "github.pull-lists"
+port = "pull-lists"
+
 [[claim]]
 name = "github.issue"
 verb = "issue"

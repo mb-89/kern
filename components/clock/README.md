@@ -72,6 +72,10 @@ refuses every other reader of the system time is kern#18's.
 
 ## Tests
 
+`expect.toml` claims the four names, `clock.time`, `clock.second`, `clock.minute` and
+`clock.hour`, and `TestTheClockMeetsThePooledExpectations` meets every expectation the
+checkout's readers pool under them (kern's docs/tests.md "Expectations").
+
 `clock_test.go` drives the loop with a fake host clock that the case moves and fires: `time` on
 the step, each counter only when it moves, an overrun that skips the steps it missed, and the
 configurable granularity. The relay's own case holds it to every fifth count. A test passes its
