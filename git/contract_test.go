@@ -9,8 +9,10 @@ package git_test
 // date as Z or +00:00) are compared parsed.
 
 import (
+	"archive/tar"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -280,6 +282,45 @@ func TestForEachRefNamesTheRefsWithTheirCommitterDate(t *testing.T) {
 		one, two := time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC), time.Date(2026, 11, 13, 8, 30, 0, 0, time.UTC)
 		if !got["feat/x"].Equal(one) || !got["main"].Equal(two) || !got["HEAD"].Equal(two) {
 			t.Fatalf("for-each-ref dates %v", got)
+		}
+	})
+}
+
+// archive --format=tar names a tag's tracked files with their content as the
+// tag holds them, by their path in the repository, or by their path in a
+// folder with <tag>:<folder>; a file changed since or not tracked is not in it.
+func TestArchiveHoldsATagsFilesAsItHoldsThem(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.project(map[string]string{"go.mod": "module app\n", "lib/a.go": "package lib\n"})
+		d.must(root, "tag", "v1")
+		write(t, root, "lib/a.go", "package lib\n// changed\n")
+		write(t, root, "lib/new.go", "package lib\n")
+		for rev, want := range map[string]map[string]string{
+			"v1":     {"go.mod": "module app\n", "lib/a.go": "package lib\n"},
+			"v1:lib": {"a.go": "package lib\n"},
+		} {
+			got := map[string]string{}
+			r := tar.NewReader(strings.NewReader(d.must(root, "archive", "--format=tar", rev)))
+			for {
+				h, err := r.Next()
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if h.Typeflag != tar.TypeReg {
+					continue
+				}
+				data, err := io.ReadAll(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got[h.Name] = string(data)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("archive %s holds %v, want %v", rev, got, want)
+			}
 		}
 	})
 }

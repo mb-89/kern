@@ -5,6 +5,7 @@
 //	go run ./tools/release plan  [--repository OWNER/NAME]   print version=, tag=, repository= and download=
 //	go run ./tools/release build --out DIR                   build the six archives and SHA256SUMS into DIR
 //	go run ./tools/release guard [--dir DIR]                 refuse a change to the binary's inputs since its released tag
+//	go run ./tools/release api [--dir DIR]                   refuse a break of the public surface the release's kind does not allow
 //
 // On a work branch, $SE_COMPONENT_KINDS (KindsVariable) names the release kind
 // its field report states for each binary, as `se=patch,kern=minor`: there a
@@ -422,15 +423,18 @@ func git(dir string, args ...string) (string, error) {
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
-const usage = "usage: release plan [--dir DIR] [--repository OWNER/NAME] | release build [--dir DIR] --out DIR | release guard [--dir DIR]..."
+const usage = "usage: release plan [--dir DIR] [--repository OWNER/NAME] | release build [--dir DIR] --out DIR | release guard [--dir DIR]... | release api [--dir DIR]"
 
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "plan" && args[0] != "build" && args[0] != "guard") {
+	if len(args) == 0 || (args[0] != "plan" && args[0] != "build" && args[0] != "guard" && args[0] != "api") {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	if args[0] == "guard" {
+	switch args[0] {
+	case "guard":
 		return guard(args[1:], stdout, stderr)
+	case "api":
+		return api(args[1:], stdout, stderr)
 	}
 	fs := flag.NewFlagSet("release "+args[0], flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -544,4 +548,68 @@ func guard(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return code
+}
+
+// settings reads release.toml in dir for a subcommand named by its prefix.
+func settings(dir, prefix string, stderr io.Writer) (Release, bool) {
+	data, err := os.ReadFile(filepath.Join(dir, Settings))
+	if err == nil {
+		var r Release
+		if r, err = Read(data); err == nil {
+			return r, true
+		}
+	}
+	fmt.Fprintf(stderr, "%s: %v\n", prefix, err)
+	return Release{}, false
+}
+
+// workKinds reads KindsVariable, set on a work branch.
+func workKinds(prefix string, stderr io.Writer) (map[string]string, bool) {
+	kinds, err := Kinds(os.Getenv(KindsVariable))
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", prefix, err)
+		return nil, false
+	}
+	return kinds, true
+}
+
+// api refuses where the public surface breaks as the release's kind does not allow (API).
+func api(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("release api", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dir := fs.String("dir", ".", "the folder holding release.toml and the module whose surface is compared")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	r, ok := settings(*dir, "release api", stderr)
+	if !ok {
+		return 2
+	}
+	kinds, ok := workKinds("release api", stderr)
+	if !ok {
+		return 2
+	}
+	tag, kind, breaks, err := API(r, *dir, kinds)
+	switch {
+	case err != nil:
+		fmt.Fprintf(stderr, "release api: %v\n", err)
+		return 2
+	case tag == "":
+		fmt.Fprintf(stdout, "release api: %s has no release yet to compare its surface with\n", r.Binary)
+		return 0
+	}
+	if kind == "" {
+		kind = "none"
+	}
+	if len(breaks) == 0 {
+		fmt.Fprintf(stdout, "release api: %s %s keeps every name of %s its kind %s does not let it break\n", r.Binary, r.Version, tag, kind)
+		return 0
+	}
+	fmt.Fprintf(stderr, "release api: %s %s breaks %d name(s) of %s, kind %s:\n", r.Binary, r.Version, len(breaks), tag, kind)
+	for _, b := range breaks {
+		fmt.Fprintf(stderr, "  %s: %s\n", b.Name, b.Reason)
+	}
+	fmt.Fprintf(stderr, "release api: keep each name, or mark it `Deprecated: ` in one release and remove it in a major "+
+		"one (**Component kinds:** %s major), naming the change in docs/upgrading.md\n", r.Binary)
+	return 1
 }

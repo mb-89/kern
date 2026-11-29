@@ -8,6 +8,8 @@
 package gitfake
 
 import (
+	"archive/tar"
+	"bytes"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
@@ -119,6 +121,7 @@ func (f *Fake) Run(_ context.Context, c git.Command) (string, error) {
 		"init": f.initRepo, "config": f.config, "add": f.add, "commit": f.commit, "tag": f.tag,
 		"update-ref": f.updateRef, "symbolic-ref": f.symbolicRef, "rev-parse": f.revParse,
 		"diff": f.diff, "ls-files": f.lsFiles, "for-each-ref": f.forEachRef, "remote": f.remote,
+		"archive": f.archive,
 	}
 	handler, ok := commands[args[0]]
 	if !ok {
@@ -484,6 +487,44 @@ func (f *Fake) tag(c call) (string, *refusal) {
 	}
 	r.refs["refs/tags/"+c.args[0]] = id
 	return "", nil
+}
+
+// archive: `archive --format=tar <revision>[:<folder>]`, a tar of the
+// revision's tracked files, by their path in the repository, or under the
+// folder named, by their path in it; sorted, each a regular file.
+func (f *Fake) archive(c call) (string, *refusal) {
+	r, bad := f.find(c.dir)
+	if bad != nil {
+		return "", bad
+	}
+	if len(c.args) != 2 || c.args[0] != "--format=tar" {
+		return "", refuse(129, "fake git: archive takes --format=tar and a revision")
+	}
+	rev, folder, _ := strings.Cut(c.args[1], ":")
+	id, ok := f.resolve(r, rev)
+	if !ok {
+		return "", refuse(128, "fatal: not a valid object name: %s", c.args[1])
+	}
+	prefix := ""
+	if folder = strings.Trim(folder, "/"); folder != "" {
+		prefix = folder + "/"
+	}
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	for _, line := range sortedTree(f.commits[id].tree) {
+		name, data, _ := strings.Cut(line, "\x00")
+		if !strings.HasPrefix(name, prefix) {
+			continue
+		}
+		h := &tar.Header{Name: strings.TrimPrefix(name, prefix), Mode: 0o644, Size: int64(len(data)),
+			ModTime: f.commits[id].when, Typeflag: tar.TypeReg}
+		if err := w.WriteHeader(h); err != nil {
+			return "", refuse(128, "fatal: %v", err)
+		}
+		w.Write([]byte(data))
+	}
+	w.Close()
+	return buf.String(), nil
 }
 
 // update-ref: `update-ref <ref> <revision>`.
