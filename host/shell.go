@@ -82,35 +82,97 @@ type shellWord struct {
 // PowerShell's Set-Content, Add-Content, Out-File, Clear-Content, New-Item,
 // Remove-Item, Copy-Item and Move-Item. A heredoc's body is no command. A
 // target that is not sure is left out: the parser refuses only what it knows.
+// It is the writes of every segment ParseShell answers.
 func ShellWrites(command, cwd string) []string {
 	var paths []string
-	var cmd []shellWord
+	for _, seg := range ParseShell(command, cwd) {
+		paths = append(paths, seg.Writes...)
+	}
+	return paths
+}
+
+// ShellSegment is one simple command of a shell command line, as ParseShell
+// cuts it at the operators ; && || | & ( ) and newlines.
+type ShellSegment struct {
+	// Text is the segment as words, its quotes taken off, joined by spaces,
+	// as a refusal names it.
+	Text string
+	// Words are its command's words, past its leading assignments and
+	// wrappers (sudo, env, ...), its redirections left out; Sure says, word by
+	// word, whether the word holds no expansion the parser does not run (a
+	// variable, a command substitution, a glob, a leading ~), so a rule reads
+	// only a word it can be sure of.
+	Words []string
+	Sure  []bool
+	// Cwd is the folder the segment runs in: the call's, moved by each cd
+	// before it.
+	Cwd string
+	// Writes are the files it writes, each absolute, as ShellWrites says.
+	Writes []string
+}
+
+// ParseShell cuts a shell command (Bash, or PowerShell, which these rules
+// read alike) into its segments, once: quotes are taken off, a heredoc's body
+// is dropped, and each segment carries its words, the folder it runs in and
+// the files it writes. A segment of no words, such as the empty one after a
+// trailing ;, is left out.
+func ParseShell(command, cwd string) []ShellSegment {
+	var segs []ShellSegment
+	var cmd, text []shellWord
+	var writes []string
 	flush := func() {
-		paths = append(paths, commandWrites(cmd, &cwd)...)
-		cmd = nil
+		at := cwd
+		writes = append(writes, commandWrites(cmd, &cwd)...)
+		if len(text) > 0 {
+			seg := ShellSegment{Cwd: at, Writes: writes}
+			var parts []string
+			for _, w := range text {
+				parts = append(parts, w.text)
+			}
+			seg.Text = strings.Join(parts, " ")
+			for _, w := range commandWords(cmd) {
+				seg.Words = append(seg.Words, w.text)
+				seg.Sure = append(seg.Sure, w.sure)
+			}
+			segs = append(segs, seg)
+		}
+		cmd, text, writes = nil, nil, nil
 	}
 	words := shellWords(command)
 	for i := 0; i < len(words); i++ {
 		w := words[i]
 		if !w.op {
 			cmd = append(cmd, w)
+			text = append(text, w)
 			continue
 		}
 		if target, ok := redirection(w.text); ok {
+			text = append(text, w)
 			if target && i+1 < len(words) && !words[i+1].op {
 				i++
+				text = append(text, words[i])
 				if t := words[i]; t.sure && !strings.HasPrefix(t.text, "/dev/") && !strings.HasPrefix(t.text, "&") {
-					paths = append(paths, absPath(cwd, t.text))
+					writes = append(writes, absPath(cwd, t.text))
 				}
 			} else if !target && i+1 < len(words) && !words[i+1].op {
 				i++ // an input's source, or a heredoc's delimiter
+				text = append(text, words[i])
 			}
 			continue
 		}
 		flush()
 	}
 	flush()
-	return paths
+	return segs
+}
+
+// commandWords answers a simple command's words past its leading assignments
+// and wrappers, as commandWrites reads them.
+func commandWords(cmd []shellWord) []shellWord {
+	for len(cmd) > 0 && (strings.Contains(cmd[0].text, "=") && !strings.HasPrefix(cmd[0].text, "=") || wrappers[cmd[0].text]) {
+		cmd = cmd[1:]
+	}
+	return cmd
 }
 
 // redirection says whether op is a redirection, and whether its target is
@@ -133,9 +195,7 @@ func redirection(op string) (target, ok bool) {
 // commandWrites answers the files one simple command writes, past its leading
 // assignments and wrappers; a cd moves cwd for the commands after it.
 func commandWrites(cmd []shellWord, cwd *string) []string {
-	for len(cmd) > 0 && (strings.Contains(cmd[0].text, "=") && !strings.HasPrefix(cmd[0].text, "=") || wrappers[cmd[0].text]) {
-		cmd = cmd[1:]
-	}
+	cmd = commandWords(cmd)
 	if len(cmd) == 0 || !cmd[0].sure {
 		return nil
 	}

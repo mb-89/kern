@@ -87,3 +87,35 @@ func TestAToolCallsWritesAreItsFiles(t *testing.T) {
 		}
 	}
 }
+
+// A command line is parsed once into its segments, cut at ; && || | & and
+// newlines: each segment's text, its words past assignments and wrappers
+// with whether each is sure, the folder it runs in after any cd before it,
+// and its writes; a heredoc's body is no segment, and an empty one is left
+// out.
+func TestAShellCommandIsCutIntoSegments(t *testing.T) {
+	t.Parallel()
+	cwd := filepath.Join(string(filepath.Separator), "r")
+	segs := host.ParseShell("cd sub && FOO=1 sudo echo \"$X\" > out.txt;\ncat <<EOF | tee log\nrm a\nEOF\n;", cwd)
+	var texts []string
+	for _, s := range segs {
+		texts = append(texts, s.Text)
+	}
+	if want := []string{"cd sub", "FOO=1 sudo echo $X > out.txt", "cat << EOF", "tee log"}; !slices.Equal(texts, want) {
+		t.Fatalf("the segments are %q, and want %q", texts, want)
+	}
+	echo := segs[1]
+	if !slices.Equal(echo.Words, []string{"echo", "$X"}) || !slices.Equal(echo.Sure, []bool{true, false}) {
+		t.Errorf("the echo's words are %q, sure %v", echo.Words, echo.Sure)
+	}
+	sub := filepath.Join(cwd, "sub")
+	if echo.Cwd != sub || !slices.Equal(echo.Writes, []string{filepath.Join(sub, "out.txt")}) {
+		t.Errorf("the echo runs in %s and writes %q", echo.Cwd, echo.Writes)
+	}
+	if segs[0].Cwd != cwd || len(segs[0].Writes) != 0 {
+		t.Errorf("the cd runs in %s and writes %q", segs[0].Cwd, segs[0].Writes)
+	}
+	if !slices.Equal(segs[3].Writes, []string{filepath.Join(sub, "log")}) {
+		t.Errorf("the tee writes %q", segs[3].Writes)
+	}
+}
