@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	"kern/bus"
+	"kern/v4/bus"
 )
 
 // The waits of a client: the health's, as the greeting's (docs/go-core.md,

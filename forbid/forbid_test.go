@@ -7,8 +7,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"kern/forbid"
-	"kern/index"
+	"kern/v4/forbid"
+	"kern/v4/index"
 )
 
 // The owners of testdata/checkout: a clock and a GitHub component at their
@@ -93,7 +93,7 @@ func TestACompiledOwnerLivesInItsPackagesFolder(t *testing.T) {
 	list := index.Forbidden{Commands: []string{"gh"}}
 	door := index.Declare("door", "Reaches the outside.", index.IO(), index.Forbids(list))
 	plain := index.Declare("plain", "Reaches the outside without a list.", index.IO())
-	got := forbid.Compiled("kern", []*index.Component{door, plain})
+	got := forbid.Compiled("kern/v4", []*index.Component{door, plain})
 	if len(got) != 1 || got[0].Module != "door" || got[0].Home != "forbid" {
 		t.Fatalf("in kern the owners are %+v, and want door at forbid", got)
 	}

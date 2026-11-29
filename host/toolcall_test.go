@@ -3,7 +3,7 @@ package host_test
 import (
 	"testing"
 
-	"kern/host"
+	"kern/v4/host"
 )
 
 // A tool call reads the same from each host's payload: Claude Code's, the

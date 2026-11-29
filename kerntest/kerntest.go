@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"kern/host"
-	"kern/index"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // Answerer answers one request on a request port, as the I/O verb the wiring binds it to would.

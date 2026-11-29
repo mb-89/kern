@@ -160,7 +160,7 @@ func FromEnvironment(value string) Backend {
 	case fake && where != "" && open != nil:
 		return open(where)
 	case fake && where != "":
-		return unknown{Variable + " names a fake, but this binary has no reader of its state (import kern/git/gitfake)"}
+		return unknown{Variable + " names a fake, but this binary has no reader of its state (import kern/v4/git/gitfake)"}
 	}
 	return unknown{fmt.Sprintf("%s=%q is none of real, refused or fake:<state file>", Variable, value)}
 }

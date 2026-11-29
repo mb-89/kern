@@ -14,7 +14,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"kern/lint"
+	"kern/v4/lint"
 )
 
 // The move-out report: everything under kern/ that names SE or one host,

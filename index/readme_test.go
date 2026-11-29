@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // kern/docs/components.md's row for cmd.<i>.<command> names what a process answers a

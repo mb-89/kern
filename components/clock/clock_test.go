@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/clock"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/components/clock"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // fake is a host clock the test moves: each After is handed to the test,

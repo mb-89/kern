@@ -17,7 +17,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // Runtime is the folder, under the checkout, that holds the core's files of

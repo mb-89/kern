@@ -21,7 +21,7 @@ import (
 	"regexp"
 	"strings"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // GitHub is the host whose homes have a documentation site, GitHub Pages.

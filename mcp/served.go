@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"kern/host"
-	"kern/index"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // Served is one output a component serves under one name (index.Port.Serve):

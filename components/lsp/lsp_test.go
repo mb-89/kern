@@ -15,17 +15,17 @@ import (
 	"strings"
 	"testing"
 
-	"kern/cli"
-	"kern/components/files"
-	"kern/components/lsp"
-	"kern/components/lsp/lsptest"
-	"kern/host"
-	"kern/index"
-	"kern/kerntest"
-	"kern/lint"
-	kernlsp "kern/lsp"
-	"kern/mcp"
-	"kern/waiting"
+	"kern/v4/cli"
+	"kern/v4/components/files"
+	"kern/v4/components/lsp"
+	"kern/v4/components/lsp/lsptest"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/kerntest"
+	"kern/v4/lint"
+	kernlsp "kern/v4/lsp"
+	"kern/v4/mcp"
+	"kern/v4/waiting"
 )
 
 // wiring places the files module over docs and the checker beside it.

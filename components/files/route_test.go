@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/files"
-	"kern/host"
-	"kern/index"
-	"kern/mcp"
+	"kern/v4/components/files"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/mcp"
 )
 
 // claudeCall is a PreToolUse payload as Claude Code, and the Copilot CLI's

@@ -1,9 +1,9 @@
 package hooks
 
 import (
-	"kern/components/files"
-	"kern/components/github"
-	"kern/index"
+	"kern/v4/components/files"
+	"kern/v4/components/github"
+	"kern/v4/index"
 )
 
 // Environment is the options of the binary's door: the root is the core's

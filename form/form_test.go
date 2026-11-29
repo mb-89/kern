@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/form"
+	"kern/v4/form"
 )
 
 // report is a template as an application's engine generates it: its fields'

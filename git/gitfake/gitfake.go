@@ -25,7 +25,7 @@ import (
 	"sync"
 	"time"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // Fake is a git door backend (git.Backend); one serves any number of

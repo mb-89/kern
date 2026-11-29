@@ -13,8 +13,8 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"kern/host"
-	"kern/index"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // The door's waits.

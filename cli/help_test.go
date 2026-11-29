@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 func runCLI(args ...string) (string, string, int) {

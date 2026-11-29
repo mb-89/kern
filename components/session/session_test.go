@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/session"
-	"kern/host"
-	"kern/index"
+	"kern/v4/components/session"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 var nine = time.Date(2026, 11, 14, 9, 0, 0, 123456789, time.UTC)

@@ -14,12 +14,12 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	"kern/bus"
-	gitdoor "kern/git"
-	"kern/git/gitfake"
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/bus"
+	gitdoor "kern/v4/git"
+	"kern/v4/git/gitfake"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // wait is how long a case waits on an event that comes within milliseconds.

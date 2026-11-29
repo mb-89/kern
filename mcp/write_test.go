@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/host"
-	"kern/index"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // desk is a declared component with a read-only command, a writing one that

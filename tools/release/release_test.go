@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	gitdoor "kern/git"
-	"kern/git/gitfake"
-	"kern/home"
+	gitdoor "kern/v4/git"
+	"kern/v4/git/gitfake"
+	"kern/v4/home"
 )
 
 // Every test reaches git through kern's git door, on its fake.

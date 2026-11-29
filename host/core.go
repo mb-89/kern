@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	"kern/bus"
-	"kern/index"
+	"kern/v4/bus"
+	"kern/v4/index"
 )
 
 // The built-in spans of the core's lifetime (docs/go-core.md, "Lifetime: bound to the session").

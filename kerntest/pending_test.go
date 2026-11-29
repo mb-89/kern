@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
-	"kern/kerntest"
+	"kern/v4/git"
+	"kern/v4/kerntest"
 )
 
 // fourNumbers is the reader's new wish: four numbers, given a precondition

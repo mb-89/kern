@@ -7,14 +7,14 @@ package main
 import (
 	"os"
 
-	"kern/cli"
+	"kern/v4/cli"
 	// kern's shared components, one blank import each.
-	_ "kern/components/clock"
-	_ "kern/components/files"
-	_ "kern/components/github"
-	_ "kern/components/hooks"
-	_ "kern/components/lsp"
-	_ "kern/components/session"
+	_ "kern/v4/components/clock"
+	_ "kern/v4/components/files"
+	_ "kern/v4/components/github"
+	_ "kern/v4/components/hooks"
+	_ "kern/v4/components/lsp"
+	_ "kern/v4/components/session"
 )
 
 func main() { os.Exit(cli.Run("kern", os.Args[1:], os.Stdout, os.Stderr)) }

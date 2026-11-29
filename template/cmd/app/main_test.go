@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // The bare application starts on its own wiring with the components it

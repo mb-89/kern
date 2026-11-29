@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/git"
-	"kern/git/gitfake"
+	"kern/v4/git"
+	"kern/v4/git/gitfake"
 )
 
 var identity = []string{"-c", "user.name=alice", "-c", "user.email=alice@example.com"}

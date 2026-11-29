@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"kern/bus"
-	"kern/cli"
-	"kern/components/github"
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/bus"
+	"kern/v4/cli"
+	"kern/v4/components/github"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // stepper is another component whose command `run <tool> <input JSON>` runs

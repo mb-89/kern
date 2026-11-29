@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
-	"kern/git/gitfake"
+	"kern/v4/git"
+	"kern/v4/git/gitfake"
 )
 
 // A test binary that chose no backend is refused real git, naming the

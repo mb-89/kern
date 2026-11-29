@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/github"
-	"kern/index"
+	"kern/v4/components/github"
+	"kern/v4/index"
 )
 
 // lister is another component, which lists GitHub through the component's

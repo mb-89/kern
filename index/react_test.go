@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // A reaction is an I/O component's alone.

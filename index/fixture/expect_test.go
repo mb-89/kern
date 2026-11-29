@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
-	"kern/index/fixture"
-	"kern/kerntest"
+	"kern/v4/index"
+	"kern/v4/index/fixture"
+	"kern/v4/kerntest"
 )
 
 // The worked example of docs/tests.md "Expectations": each reader's test is

@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"kern/git"
-	"kern/git/gitfake"
-	"kern/home"
+	"kern/v4/git"
+	"kern/v4/git/gitfake"
+	"kern/v4/home"
 )
 
 // table is testdata/origins.json, which SE's Python helper's tests read too.

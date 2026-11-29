@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/index"
-	"kern/index/fixture"
+	"kern/v4/index"
+	"kern/v4/index/fixture"
 )
 
 // CheckBudget is the catalog check's budget at start, for bigCatalog's 200

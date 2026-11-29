@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"kern/cli"
-	"kern/components/clock"
-	"kern/components/files"
-	"kern/components/github"
-	"kern/components/session"
-	"kern/forbid"
-	"kern/index"
+	"kern/v4/cli"
+	"kern/v4/components/clock"
+	"kern/v4/components/files"
+	"kern/v4/components/github"
+	"kern/v4/components/session"
+	"kern/v4/forbid"
+	"kern/v4/index"
 )
 
 // The clock and the GitHub component declare their forbid lists, and kern's

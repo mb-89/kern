@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/lint"
+	"kern/v4/lint"
 )
 
 // note is a template as a template engine writes one: a marker, a choice,

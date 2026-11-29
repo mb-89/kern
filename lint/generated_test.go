@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/lint"
+	"kern/v4/lint"
 )
 
 // whole hands the checker every file of the checkout, as a test of a tree does.

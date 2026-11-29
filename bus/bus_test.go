@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	"kern/bus"
-	"kern/waiting"
+	"kern/v4/bus"
+	"kern/v4/waiting"
 )
 
 // wait is how long a case waits on an event that comes within milliseconds.

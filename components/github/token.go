@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"kern/host"
+	"kern/v4/host"
 )
 
 // attempts is how often a read is sent before a rate limit fails it.

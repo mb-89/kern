@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"kern/components/files"
-	"kern/components/github"
-	"kern/components/hooks"
-	"kern/host"
-	"kern/index"
-	"kern/kerntest"
+	"kern/v4/components/files"
+	"kern/v4/components/github"
+	"kern/v4/components/hooks"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/kerntest"
 )
 
 // door is one started hooks door over root, asking a started files

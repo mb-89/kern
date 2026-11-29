@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"kern/form"
+	"kern/v4/form"
 )
 
 // scheme is a URL's scheme: a target that names one lies outside the checkout.

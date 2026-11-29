@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/form"
+	"kern/v4/form"
 )
 
 // isTemplate says whether p is one of the templates: a <name>.json directly

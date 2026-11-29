@@ -12,10 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"kern/components/files"
-	"kern/components/lsp"
-	"kern/index"
-	"kern/lint"
+	"kern/v4/components/files"
+	"kern/v4/components/lsp"
+	"kern/v4/index"
+	"kern/v4/lint"
 )
 
 // Findings answers every finding `lsp lint` answers in the checkout at

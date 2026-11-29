@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // box is an I/O component whose own command asks its own verb file through

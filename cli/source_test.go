@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // Source serves a checkout its own wiring, wiring.toml or the ad hoc overlay

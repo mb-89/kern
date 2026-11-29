@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"kern/host"
-	"kern/index"
-	"kern/mcp"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/mcp"
 )
 
 // queueCatalog is a catalog with one output served as work-queue.

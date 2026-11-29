@@ -10,8 +10,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"kern/index"
-	"kern/kerntest"
+	"kern/v4/index"
+	"kern/v4/kerntest"
 )
 
 func TestAnExpectationFileReadsItsExpectationsAndClaims(t *testing.T) {

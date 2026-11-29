@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"kern/host"
-	"kern/mcp"
+	"kern/v4/host"
+	"kern/v4/mcp"
 )
 
 // own is kern's own folder in a checkout, whose writes always pass: the

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // An I/O component declares its forbid list, and knows the package that
@@ -21,7 +21,7 @@ func TestAForbidListIsAnIOComponentsAlone(t *testing.T) {
 	if got := door.Forbids(); !reflect.DeepEqual(got, list) {
 		t.Fatalf("the forbid list reads %+v, and wants %+v", got, list)
 	}
-	if got := door.Package(); got != "kern/index_test" {
+	if got := door.Package(); got != "kern/v4/index_test" {
 		t.Fatalf("the component is declared by %q, and wants kern/index_test", got)
 	}
 	scoped := index.Declare("disk", "Holds folders.", index.IO(), index.Config("folders", []string{}, "The folders."),

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/cli"
-	"kern/index"
+	"kern/v4/cli"
+	"kern/v4/index"
 )
 
 // `forbids` says each use of another I/O module's entry on stderr and exits 1,

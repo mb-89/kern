@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // held is a declared component whose one command asks the desk once and

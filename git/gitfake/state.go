@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // StateFormat is the format a state file names.

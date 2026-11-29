@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // PostToolUse is the host's event that carries a tool's answer.

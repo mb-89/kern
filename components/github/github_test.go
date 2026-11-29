@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"kern/bus"
-	"kern/components/github"
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/bus"
+	"kern/v4/components/github"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // clock is the component's clock; the case moves it. A wait on it ends when

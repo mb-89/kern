@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/host"
-	"kern/waiting"
+	"kern/v4/host"
+	"kern/v4/waiting"
 )
 
 // handed is a clock whose one wait the case fires itself.

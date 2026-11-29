@@ -15,9 +15,9 @@ import (
 	"sort"
 	"strings"
 
-	"kern/components/files"
-	"kern/index"
-	"kern/lint"
+	"kern/v4/components/files"
+	"kern/v4/index"
+	"kern/v4/lint"
 )
 
 // Name is the component's name, which the wiring's instances name.

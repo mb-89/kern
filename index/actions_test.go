@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
-	"kern/index/fixture"
-	"kern/kerntest"
+	"kern/v4/index"
+	"kern/v4/index/fixture"
+	"kern/v4/kerntest"
 )
 
 const clerkWiring = `

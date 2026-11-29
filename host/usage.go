@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // AdHocDir is where an ad hoc component's component.toml lives under the

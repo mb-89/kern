@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/host"
+	"kern/v4/host"
 )
 
 // The arguments a search answered from the model may carry, each host's

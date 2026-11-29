@@ -19,7 +19,7 @@ import (
 	"context"
 	"fmt"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // The port and its shapes, as an application's template component declares

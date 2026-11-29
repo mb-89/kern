@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/github"
-	"kern/index"
+	"kern/v4/components/github"
+	"kern/v4/index"
 )
 
 // noProxy is an environment that names no HTTPS proxy: the proxy backend is

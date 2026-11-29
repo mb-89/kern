@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"kern/host"
+	"kern/v4/host"
 )
 
 // A shell command's writes are the files its redirections, its writing
