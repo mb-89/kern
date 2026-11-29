@@ -94,10 +94,7 @@ func Load(path string) (*Fake, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: commit %s: %w", path, id, err)
 		}
-		cm := &commit{tree: tree, message: c.Message, when: when}
-		if len(c.Parents) > 0 {
-			cm.parent = c.Parents[0]
-		}
+		cm := &commit{tree: tree, parents: c.Parents, message: c.Message, when: when}
 		copy(cm.author[:], c.Author)
 		copy(cm.committer[:], c.Committer)
 		f.commits[id] = cm
@@ -117,7 +114,8 @@ func Load(path string) (*Fake, error) {
 			if !ok {
 				return nil, fmt.Errorf("%s: %s names a repository the state lacks", path, sr.Path)
 			}
-			f.repos[place(sr.Path)].refs, f.repos[place(sr.Path)].config = main.refs, main.config
+			linked := f.repos[place(sr.Path)]
+			linked.refs, linked.config, linked.common = main.refs, main.config, main.root
 		}
 	}
 	return f, nil
@@ -156,7 +154,7 @@ func reads(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "rev-parse", "diff", "ls-files", "for-each-ref":
+	case "rev-parse", "diff", "ls-files", "for-each-ref", "merge-base", "ls-tree", "show":
 		return true
 	case "config":
 		plain := 0

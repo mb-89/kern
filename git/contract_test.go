@@ -211,7 +211,8 @@ func TestDiffAgainstATagNamesTheTrackedFilesChangedSince(t *testing.T) {
 
 // ls-files --others --exclude-standard names the files under the folder git
 // neither tracks nor the root .gitignore ignores: relative to the folder, or
-// from the root with --full-name, narrowed by a path after --.
+// from the root with --full-name, narrowed by a path after --; a name beyond
+// ASCII quoted.
 func TestLsFilesOthersNamesTheUntrackedFilesNotIgnored(t *testing.T) {
 	contract(t, func(t *testing.T, d door) {
 		root := d.project(map[string]string{".gitignore": "build/\n*.log\n", "scripts/tracked.py": "print(1)\n"})
@@ -219,12 +220,13 @@ func TestLsFilesOthersNamesTheUntrackedFilesNotIgnored(t *testing.T) {
 		write(t, root, "scripts/run.log", "x\n")
 		write(t, root, "build/out.py", "x\n")
 		write(t, root, "other/x.py", "x\n")
+		write(t, root, "other/ü.py", "x\n")
 		cases := []struct {
 			dir  string
 			args []string
 			want []string
 		}{
-			{root, nil, []string{"other/x.py", "scripts/adhoc.py"}},
+			{root, nil, []string{"other/x.py", `"other/\303\274.py"`, "scripts/adhoc.py"}},
 			{filepath.Join(root, "scripts"), nil, []string{"adhoc.py"}},
 			{filepath.Join(root, "scripts"), []string{"--full-name"}, []string{"scripts/adhoc.py"}},
 			{root, []string{"--", "scripts/adhoc.py"}, []string{"scripts/adhoc.py"}},
@@ -512,6 +514,321 @@ func TestCheckoutRefusesToOverwriteALocalChange(t *testing.T) {
 		_, err = d.run(other, nil, "checkout", "-q", "main")
 		if !errors.As(err, &refused) || refused.Code != 1 || !strings.Contains(refused.Stderr, "c.txt") {
 			t.Fatalf("checkout over an untracked file answers %v", err)
+		}
+	})
+}
+
+// delivery answers a repository whose branch feat forked from main at its
+// first commit, tagged fork, then changed what a delivery's diff meets: a function's
+// lines in two places, a line dropped and one added, a file renamed unchanged,
+// one deleted, one without a final newline, an empty and a binary file added,
+// a name beyond ASCII; main then added main.txt.
+func (d door) delivery() string {
+	root := d.project(map[string]string{
+		"lib/a.go":      "package lib\n\nfunc One() int {\n\ta := 1\n\tb := 2\n\treturn a + b\n}\n\nfunc Two() int {\n\treturn 2\n}\n",
+		"notes.txt":     "one\ntwo\nthree\n",
+		"old/moved.txt": "moved unchanged\n",
+		"gone.txt":      "gone\n",
+		"noeol.txt":     "last",
+		"docs/é.md":     "# e\n",
+	})
+	d.must(root, "tag", "fork")
+	d.must(root, "update-ref", "refs/heads/feat", "HEAD")
+	d.must(root, "checkout", "-q", "feat")
+	write(d.t, root, "lib/a.go", "package lib\n\nfunc One() int {\n\ta := 1\n\tb := 3\n\treturn a + b\n}\n\nfunc Two() int {\n\tc := 20\n\treturn c + 2\n}\n")
+	write(d.t, root, "notes.txt", "two\nthree\nfour\n")
+	write(d.t, root, "new/moved.txt", "moved unchanged\n")
+	write(d.t, root, "noeol.txt", "last\nmore")
+	write(d.t, root, "empty.txt", "")
+	write(d.t, root, "bin.dat", "a\x00b")
+	write(d.t, root, "docs/é.md", "# é\n")
+	for _, gone := range []string{"old/moved.txt", "gone.txt"} {
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(gone))); err != nil {
+			d.t.Fatal(err)
+		}
+	}
+	d.must(root, "add", "-A")
+	d.must(root, append(identity, "commit", "-q", "-m", "feat")...)
+	d.must(root, "checkout", "-q", "main")
+	write(d.t, root, "main.txt", "main\n")
+	d.must(root, "add", "-A")
+	d.must(root, append(identity, "commit", "-q", "-m", "main")...)
+	return root
+}
+
+// The patch of main...feat as git writes it, with no lines of context about
+// each change.
+const deliveryPatch = `diff --git a/bin.dat b/bin.dat
+new file mode 100644
+index 0000000..20b5be9
+Binary files /dev/null and b/bin.dat differ
+diff --git "a/docs/\303\251.md" "b/docs/\303\251.md"
+index 7873799..c8d159c 100644
+--- "a/docs/\303\251.md"
++++ "b/docs/\303\251.md"
+@@ -1 +1 @@
+-# e
++# é
+diff --git a/empty.txt b/empty.txt
+new file mode 100644
+index 0000000..e69de29
+diff --git a/gone.txt b/gone.txt
+deleted file mode 100644
+index 286c5f5..0000000
+--- a/gone.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-gone
+diff --git a/lib/a.go b/lib/a.go
+index 698ecf2..d8e7fac 100644
+--- a/lib/a.go
++++ b/lib/a.go
+@@ -5 +5 @@ func One() int {
+-	b := 2
++	b := 3
+@@ -10 +10,2 @@ func Two() int {
+-	return 2
++	c := 20
++	return c + 2
+diff --git a/old/moved.txt b/new/moved.txt
+similarity index 100%
+rename from old/moved.txt
+rename to new/moved.txt
+diff --git a/noeol.txt b/noeol.txt
+index 1c1206e..a9ebee0 100644
+--- a/noeol.txt
++++ b/noeol.txt
+@@ -1 +1,2 @@
+-last
+\ No newline at end of file
++last
++more
+\ No newline at end of file
+diff --git a/notes.txt b/notes.txt
+index 4cb29ea..58ac960 100644
+--- a/notes.txt
++++ b/notes.txt
+@@ -1 +0,0 @@
+-one
+@@ -3,0 +3 @@ three
++four
+`
+
+// diff of a range answers as git: the patch from the fork (<a>...<b>), with
+// no lines of context or three, each hunk naming the function line above it;
+// --name-status, -z or not, a rename in its new path's place; --name-only
+// --no-renames of <a>..<b>, which main's own commit is in.
+func TestDiffOfARangeAnswersAsGitDoes(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.delivery()
+		if got := d.must(root, "diff", "--unified=0", "--src-prefix=a/", "--dst-prefix=b/", "main...feat"); got != deliveryPatch {
+			t.Errorf("diff --unified=0 main...feat answers\n%s\nwant\n%s", got, deliveryPatch)
+		}
+		got := d.must(root, "diff", "main...feat")
+		for _, hunk := range []string{
+			"@@ -2,10 +2,11 @@ package lib\n \n func One() int {\n \ta := 1\n-\tb := 2\n+\tb := 3\n \treturn a + b\n }\n \n func Two() int {\n-\treturn 2\n+\tc := 20\n+\treturn c + 2\n }\n",
+			"@@ -1,3 +1,3 @@\n-one\n two\n three\n+four\n",
+		} {
+			if !strings.Contains(got, hunk) {
+				t.Errorf("diff main...feat answers\n%s\nwithout the hunk\n%s", got, hunk)
+			}
+		}
+		status := "A\tbin.dat\nM\t\"docs/\\303\\251.md\"\nA\tempty.txt\nD\tgone.txt\nM\tlib/a.go\nD\tmain.txt\n" +
+			"R100\told/moved.txt\tnew/moved.txt\nM\tnoeol.txt\nM\tnotes.txt\n"
+		if got := d.must(root, "diff", "--name-status", "main", "feat"); got != status {
+			t.Errorf("diff --name-status main feat answers %q, want %q", got, status)
+		}
+		nul := "A\x00bin.dat\x00M\x00docs/é.md\x00A\x00empty.txt\x00D\x00gone.txt\x00M\x00lib/a.go\x00" +
+			"R100\x00old/moved.txt\x00new/moved.txt\x00M\x00noeol.txt\x00M\x00notes.txt\x00"
+		if got := d.must(root, "diff", "--name-status", "-z", "main...feat"); got != nul {
+			t.Errorf("diff --name-status -z main...feat answers %q, want %q", got, nul)
+		}
+		names := []string{"bin.dat", `"docs/\303\251.md"`, "empty.txt", "gone.txt", "lib/a.go", "main.txt",
+			"new/moved.txt", "noeol.txt", "notes.txt", "old/moved.txt"}
+		if got := split(d.must(root, "diff", "--name-only", "--no-renames", "main..feat")); !reflect.DeepEqual(got, names) {
+			t.Errorf("diff --name-only --no-renames main..feat names %v, want %v", got, names)
+		}
+		if got := d.must(root, "diff", "--name-status", "feat..feat"); got != "" {
+			t.Errorf("a range with no change answers %q", got)
+		}
+	})
+}
+
+// merge-base answers the commit two branches forked at; --is-ancestor exits 0
+// for an ancestor and for the commit itself, 1 for one that is not; a
+// revision that is none fails with exit code 128.
+func TestMergeBaseAnswersTheFork(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.delivery()
+		fork := strings.TrimSpace(d.must(root, "rev-parse", "fork"))
+		if got := strings.TrimSpace(d.must(root, "merge-base", "main", "feat")); got != fork {
+			t.Fatalf("merge-base main feat answers %q, want the fork %q", got, fork)
+		}
+		for args, code := range map[[2]string]int{{fork, "feat"}: 0, {"feat", "feat"}: 0, {"main", "feat"}: 1, {"feat", fork}: 1} {
+			_, err := d.run(root, nil, "merge-base", "--is-ancestor", args[0], args[1])
+			var refused *git.Error
+			if code == 0 && err != nil || code != 0 && (!errors.As(err, &refused) || refused.Code != code) {
+				t.Errorf("merge-base --is-ancestor %v answers %v, want exit code %d", args, err, code)
+			}
+		}
+		for _, args := range [][]string{{"merge-base", "main", "nothing"}, {"merge-base", "--is-ancestor", "nothing", "main"}} {
+			_, err := d.run(root, nil, args...)
+			var refused *git.Error
+			if !errors.As(err, &refused) || refused.Code != 128 {
+				t.Errorf("%v answers %v", args, err)
+			}
+		}
+	})
+}
+
+// ls-tree names a commit's files with git's ids: -r every file, -z ended by
+// NUL, a folder's entries without -r, from the folder git runs in unless
+// --full-tree, narrowed by paths; --name-only their paths alone.
+func TestLsTreeNamesTheFilesWithGitsIDs(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.delivery()
+		lib := filepath.Join(root, "lib")
+		cases := []struct {
+			dir  string
+			args []string
+			want string
+		}{
+			{root, []string{"-r", "-z", "feat"}, "100644 blob 20b5be91886d0b6f26dc98a225c0dac05fe2c86e\tbin.dat\x00" +
+				"100644 blob c8d159ca9b44a604b9106452865b4ea8316fa5bd\tdocs/é.md\x00" +
+				"100644 blob e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\tempty.txt\x00" +
+				"100644 blob d8e7fac96fd970cf3be78b60d4d1f068d61d610e\tlib/a.go\x00" +
+				"100644 blob 0c6b63c5b9ad673f36b0d498881801350dc1ff50\tnew/moved.txt\x00" +
+				"100644 blob a9ebee0056dd1bf3b3cb89ff905c573d58a86566\tnoeol.txt\x00" +
+				"100644 blob 58ac960cb376df04631700cf574a4f65b3959d52\tnotes.txt\x00"},
+			{root, []string{"feat"}, "100644 blob 20b5be91886d0b6f26dc98a225c0dac05fe2c86e\tbin.dat\n" +
+				"040000 tree 835c377b964a44c35d68ff48e00ce966bb9b4002\tdocs\n" +
+				"100644 blob e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\tempty.txt\n" +
+				"040000 tree fe0471ade899fefcc99cafadde117e0500392abc\tlib\n" +
+				"040000 tree a22592af1be6d621c8badc43f9cc7652d48cb65b\tnew\n" +
+				"100644 blob a9ebee0056dd1bf3b3cb89ff905c573d58a86566\tnoeol.txt\n" +
+				"100644 blob 58ac960cb376df04631700cf574a4f65b3959d52\tnotes.txt\n"},
+			{lib, []string{"feat"}, "100644 blob d8e7fac96fd970cf3be78b60d4d1f068d61d610e\ta.go\n"},
+			{lib, []string{"--full-tree", "--name-only", "feat"}, "bin.dat\ndocs\nempty.txt\nlib\nnew\nnoeol.txt\nnotes.txt\n"},
+			{root, []string{"--name-only", "feat", "--", "lib", "new/", "notes.txt", "nothing"}, "lib\nnew/moved.txt\nnotes.txt\n"},
+			{root, []string{"-r", "--name-only", "feat", "lib", "docs"}, "\"docs/\\303\\251.md\"\nlib/a.go\n"},
+			{lib, []string{"--name-only", "feat", "../notes.txt", "a.go"}, "a.go\n../notes.txt\n"},
+		}
+		for _, c := range cases {
+			if got := d.must(c.dir, append([]string{"ls-tree"}, c.args...)...); got != c.want {
+				t.Errorf("ls-tree %v in %s answers %q, want %q", c.args, c.dir, got, c.want)
+			}
+		}
+	})
+}
+
+// show <revision>:<path> answers a file as the revision holds it, from the
+// root or, after ./ or ../, from the folder git runs in, and a folder's
+// entries; a path or revision that is none fails with exit code 128.
+func TestShowAnswersAFileAsTheRevisionHoldsIt(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.delivery()
+		lib := filepath.Join(root, "lib")
+		cases := []struct {
+			dir, spec, want string
+		}{
+			{root, "main:notes.txt", "one\ntwo\nthree\n"},
+			{root, "feat:noeol.txt", "last\nmore"},
+			{lib, "main:./a.go", "package lib\n\nfunc One() int {\n\ta := 1\n\tb := 2\n\treturn a + b\n}\n\nfunc Two() int {\n\treturn 2\n}\n"},
+			{lib, "feat:../new/moved.txt", "moved unchanged\n"},
+			{lib, "feat:lib/a.go", "package lib\n\nfunc One() int {\n\ta := 1\n\tb := 3\n\treturn a + b\n}\n\nfunc Two() int {\n\tc := 20\n\treturn c + 2\n}\n"},
+			{root, "feat:docs", "tree feat:docs\n\né.md\n"},
+			{root, "feat:", "tree feat:\n\nbin.dat\ndocs/\nempty.txt\nlib/\nnew/\nnoeol.txt\nnotes.txt\n"},
+		}
+		for _, c := range cases {
+			if got := d.must(c.dir, "show", c.spec); got != c.want {
+				t.Errorf("show %s in %s answers %q, want %q", c.spec, c.dir, got, c.want)
+			}
+		}
+		for _, spec := range []string{"feat:gone.txt", "nothing:notes.txt"} {
+			_, err := d.run(root, nil, "show", spec)
+			var refused *git.Error
+			if !errors.As(err, &refused) || refused.Code != 128 {
+				t.Errorf("show %s answers %v", spec, err)
+			}
+		}
+	})
+}
+
+// rev-parse answers a commit's tree by git's id and, from the root or a
+// folder, the repository's .git as --git-common-dir names it.
+func TestRevParseAnswersTheTreeAndTheCommonDir(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.delivery()
+		if got := strings.TrimSpace(d.must(root, "rev-parse", "feat^{tree}")); got != "1752cb829547a307f0758154920d591244686d07" {
+			t.Errorf("rev-parse feat^{tree} answers %q", got)
+		}
+		for _, dir := range []string{root, filepath.Join(root, "lib")} {
+			out := strings.TrimSpace(d.must(dir, "rev-parse", "--git-common-dir"))
+			if !filepath.IsAbs(filepath.FromSlash(out)) {
+				out = filepath.Join(dir, out)
+			}
+			// the fake holds no .git on disk, so the folder it lies in is compared, links resolved
+			if filepath.Base(filepath.FromSlash(out)) != ".git" || !samePath(filepath.Dir(filepath.FromSlash(out)), root) {
+				t.Errorf("rev-parse --git-common-dir in %s answers %q", dir, out)
+			}
+		}
+	})
+}
+
+// diff of a range finds renames as git does: a file renamed with an edit is
+// a rename where enough of it stays (its similarity in percent, lines ending
+// CR LF counted without the CR), one rewritten is a deletion and an
+// addition, an empty file and a copy of a file that stays are renamed whole.
+func TestDiffOfARangeFindsRenamesAsGitDoes(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		var ten strings.Builder
+		for i := 1; i <= 10; i++ {
+			ten.WriteString("line number " + string(rune('0'+i%10)) + " of the test file\n")
+		}
+		root := d.project(map[string]string{
+			"t1.txt":   ten.String(),
+			"t2.txt":   "short 1\nshort 2\nshort 3\nshort 4\n",
+			"e1.txt":   "",
+			"dupA.txt": "same\n",
+			"dupB.txt": "same\n",
+			"crlf.txt": "alpha one\r\nalpha two\r\nalpha three\r\nalpha four\r\nalpha five\r\n",
+			"src/x.go": "moved line 1\nmoved line 2\nmoved line 3\nmoved line 4\nmoved line 5\nmoved line 6\n",
+		})
+		d.must(root, "tag", "before")
+		for _, gone := range []string{"t1.txt", "t2.txt", "e1.txt", "dupA.txt", "crlf.txt", "src/x.go"} {
+			if err := os.Remove(filepath.Join(root, filepath.FromSlash(gone))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, root, "r1.txt", strings.Replace(ten.String(), "number 3", "NUMBER 3", 1))
+		write(t, root, "r2.txt", "other 1\nother 2\nother 3\nshort 4\n")
+		write(t, root, "e2.txt", "")
+		write(t, root, "dupC.txt", "same\n")
+		write(t, root, "crlf2.txt", "alpha one\r\nalpha TWO\r\nalpha three\r\nalpha four\r\nalpha five\r\n")
+		write(t, root, "dst/x.go", "moved line 1\nmoved line 2\nmoved line 3\nmoved line 4\nmoved line 5\nmoved LINE 6\n")
+		d.must(root, "add", "-A")
+		d.must(root, append(identity, "commit", "-q", "-m", "renames")...)
+		status := "R074\tcrlf.txt\tcrlf2.txt\nR083\tsrc/x.go\tdst/x.go\nR100\tdupA.txt\tdupC.txt\nR100\te1.txt\te2.txt\n" +
+			"R090\tt1.txt\tr1.txt\nA\tr2.txt\nD\tt2.txt\n"
+		if got := d.must(root, "diff", "--name-status", "before..HEAD"); got != status {
+			t.Errorf("diff --name-status answers %q, want %q", got, status)
+		}
+		for _, part := range []string{
+			"diff --git a/t1.txt b/r1.txt\nsimilarity index 90%\nrename from t1.txt\nrename to r1.txt\nindex f2d2336..2e8bfe0 100644\n" +
+				"--- a/t1.txt\n+++ b/r1.txt\n@@ -3 +3 @@ line number 2 of the test file\n" +
+				"-line number 3 of the test file\n+line NUMBER 3 of the test file\n",
+			"diff --git a/crlf.txt b/crlf2.txt\nsimilarity index 74%\nrename from crlf.txt\nrename to crlf2.txt\nindex 00bd9d9..2a20b74 100644\n" +
+				"--- a/crlf.txt\n+++ b/crlf2.txt\n@@ -2 +2 @@ alpha one\n-alpha two\r\n+alpha TWO\r\n",
+			"diff --git a/e1.txt b/e2.txt\nsimilarity index 100%\nrename from e1.txt\nrename to e2.txt\ndiff --git",
+		} {
+			if got := d.must(root, "diff", "-U0", "before", "HEAD"); !strings.Contains(got, part) {
+				t.Errorf("diff -U0 answers\n%s\nwithout\n%s", got, part)
+			}
+		}
+		names := []string{"crlf.txt", "crlf2.txt", "dst/x.go", "dupA.txt", "dupC.txt", "e1.txt", "e2.txt", "r1.txt", "r2.txt",
+			"src/x.go", "t1.txt", "t2.txt"}
+		if got := split(d.must(root, "diff", "--name-only", "--no-renames", "before..HEAD")); !reflect.DeepEqual(got, names) {
+			t.Errorf("diff --name-only --no-renames names %v, want %v", got, names)
 		}
 	})
 }
