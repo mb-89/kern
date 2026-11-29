@@ -1,7 +1,7 @@
 # kern's release (README.md "Release"): it builds the bare core for six platforms with SHA256SUMS,
 # the same bytes for one commit, through the release tool (tools/release), which reads release.toml,
 # and runs the template's tests. On a pull request it only builds and tests; on a push to main it
-# publishes the release v<version> that release.toml names, where it does not exist yet, so a push
+# proves the public surface and SE's suite against the candidate (job proves), then publishes the release v<version> that release.toml names, where it does not exist yet, so a push
 # that changes the version cuts it, and it never changes a release that exists. An application
 # builds its own binary through the reusable kern-release.yml, the copy SE writes into it.
 name: release
@@ -67,9 +67,36 @@ jobs:
       - name: The template's tests
         run: uv run pytest -q
 
+  # The release proves its interface and its consumers before its tag (README.md "Release"): the
+  # public surface breaks only as its kind allows, and SE's suite passes with kern at this commit,
+  # or the release is major. A version released already proves nothing again.
+  proves:
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: The public surface against the last release
+        run: go run ./tools/release api --dir .
+      # SE as it is now, the consumer the release must not break; .se/ is ignored.
+      - name: SE, the consumer
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/SE
+          path: .se/ci/se
+      - uses: astral-sh/setup-uv@v7
+      - name: SE's suite against the candidate
+        run: go run ./tools/release consumers --dir . --se .se/ci/se --candidate "$GITHUB_SHA"
+
   publish:
-    needs: [build, template]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.template.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: [build, template, proves]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.template.result == 'success' && needs.proves.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-26.04
     permissions:
       contents: write

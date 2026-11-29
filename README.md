@@ -853,8 +853,12 @@ package = "./cmd/kern"
   its tests, `se.toml` `[tests.beside.release-api]`.
 - **The workflow:** `.github/workflows/release.yml` builds the six for the bare core on every pull
   request and push to `main`, checks them with `sha256sum -c`, and runs [the template](#the-template)'s
-  tests. On `main` it publishes the release `v<version>` under kern's own releases, where it does
-  not exist yet, so the push that changes `version` cuts it; a release that exists is never
+  tests. On `main` its job `proves` runs `api` and then SE's suite against the candidate,
+  `go run ./tools/release consumers --se <SE's checkout> --candidate <commit>`, which runs
+  `se_modules.py candidate kern <commit>` in SE's checkout (SE's docs/modules.md "Candidates
+  before the tag"): a failure refuses a release that is not major, and a major one is tagged for
+  SE to move to by the upgrade guide. Then it publishes the release `v<version>` under kern's own
+  releases, where it does not exist yet, so the push that changes `version` cuts it; a release that exists is never
   changed. A rerun is `workflow_dispatch`. The release tool reads the tag from `download` and the
   repository from the checkout's origin, and refuses to publish into another repository than the
   one it runs in (`plan --repository`).

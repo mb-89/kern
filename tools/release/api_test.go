@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -244,5 +246,66 @@ func TestTheReleaseRefusesABreakItsKindDoesNotAllow(t *testing.T) {
 	write(t, filepath.Join(app, Settings), strings.Replace(string(settings), "0.1.0", "0.1.2", 1))
 	if code, said := apiRun(t, app); code != 1 || !strings.Contains(said, `lib.Plain: its signature changed from "func(int)" to "func(string)"`) {
 		t.Fatalf("a changed signature in a patch: code %d, %s", code, said)
+	}
+}
+
+// Requirement 3: SE's suite runs against the candidate before the tag; a
+// failure refuses a release that is not major and is told to a major one; a
+// version released already runs nothing.
+func TestTheReleaseRunsSEsSuiteAgainstTheCandidateBeforeItsTag(t *testing.T) {
+	app := releasedRepository(t)
+	settings, err := os.ReadFile(filepath.Join(app, Settings))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ran [][3]string
+	fail := error(nil)
+	defer func(was func(string, string, string, io.Writer) error) { Consumer = was }(Consumer)
+	Consumer = func(se, name, candidate string, out io.Writer) error {
+		ran = append(ran, [3]string{se, name, candidate})
+		return fail
+	}
+	consumers := func() (int, string) {
+		var out, errs bytes.Buffer
+		code := run([]string{"consumers", "--dir", app, "--se", "/se", "--candidate", "abc123"}, &out, &errs)
+		return code, out.String() + errs.String()
+	}
+	if code, said := consumers(); code != 0 || len(ran) != 0 || !strings.Contains(said, "app-v0.1.0 is released already") {
+		t.Fatalf("a released version: code %d, ran %v, %s", code, ran, said)
+	}
+	write(t, filepath.Join(app, Settings), strings.Replace(string(settings), "0.1.0", "0.1.1", 1))
+	if code, said := consumers(); code != 0 || !reflect.DeepEqual(ran, [][3]string{{"/se", "app", "abc123"}}) ||
+		!strings.Contains(said, "SE's suite passes with app at abc123; app-v0.1.1 may be tagged") {
+		t.Fatalf("a passing suite: code %d, ran %v, %s", code, ran, said)
+	}
+	fail = errors.New("exit status 1")
+	if code, said := consumers(); code != 1 || !strings.Contains(said, "app-v0.1.1 is patch, not major, so it is not tagged") {
+		t.Fatalf("a failing suite in a patch: code %d, %s", code, said)
+	}
+	write(t, filepath.Join(app, Settings), strings.Replace(string(settings), "0.1.0", "0.2.0", 1))
+	if code, said := consumers(); code != 0 || !strings.Contains(said, "app-v0.2.0 is major, so it is tagged") {
+		t.Fatalf("a failing suite in a major: code %d, %s", code, said)
+	}
+}
+
+// The release workflow proves the surface and the consumers before the tag:
+// its publish job needs the job that runs both.
+func TestTheReleaseWorkflowRunsTheConsumerStepBeforeTheTag(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{
+		"needs: [build, template, proves]",
+		"go run ./tools/release api --dir .",
+		"go run ./tools/release consumers --dir . --se .se/ci/se --candidate \"$GITHUB_SHA\"",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("release.yml has no %q", want)
+		}
+	}
+	if strings.Index(text, "  proves:") > strings.Index(text, "  publish:") {
+		t.Error("release.yml's proves job stands after publish")
 	}
 }
