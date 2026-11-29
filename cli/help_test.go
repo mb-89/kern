@@ -105,9 +105,7 @@ func TestTheHostPagesTableNamesTheVerbs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each line read without a trailing \r: the Windows leg checks the page out with CRLF.
-	text := strings.ReplaceAll(string(data), "\r\n", "\n")
-	_, section, _ := strings.Cut(text, "\n## The host\n")
+	_, section, _ := strings.Cut(string(data), "\n## The host\n")
 	section, _, _ = strings.Cut(section, "\n## ")
 	row := regexp.MustCompile("^\\| `kern ([a-z]+)")
 	named := map[string]bool{}

@@ -1,3 +1,7 @@
+# Every checkout, Windows included, writes tracked text files with LF, so no test normalizes
+# line ends (kerntest/lineends_test.go holds this line).
+* text=auto eol=lf
+
 # Generated files in formats without comments, marked here instead of in a first line (SE's
 # guidance note generated-files-are-marked; generated.yaml declares each generator's outputs).
 /mcp/testdata/door.json linguist-generated generated-by=door_test.go:-golden

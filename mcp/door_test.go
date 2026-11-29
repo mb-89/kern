@@ -737,7 +737,7 @@ func theToolsAndAnAnswer(t *testing.T, handshake string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != strings.ReplaceAll(string(want), "\r\n", "\n") {
+	if string(got) != string(want) {
 		t.Fatalf("the door answers\n%s\nand wants what %s holds:\n%s", got, filepath.ToSlash(path), want)
 	}
 }
@@ -784,7 +784,7 @@ func TestEveryAnswerStaysTheSameWhileTheCoreRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != strings.ReplaceAll(string(want), "\r\n", "\n") {
+	if string(got) != string(want) {
 		t.Fatalf("the door answers\n%s\nand wants what %s holds:\n%s", got, filepath.ToSlash(path), want)
 	}
 }
