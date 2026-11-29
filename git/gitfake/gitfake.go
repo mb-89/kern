@@ -56,11 +56,12 @@ type repository struct {
 	sym    map[string]string // full ref name -> the ref it names
 	index  map[string]string // tracked path -> content
 	config map[string]string
+	common string // the root of the repository a linked worktree belongs to, "" for its own
 }
 
 type commit struct {
 	tree      map[string]string
-	parent    string
+	parents   []string
 	message   string
 	author    [2]string
 	committer [2]string
@@ -122,6 +123,7 @@ func (f *Fake) Run(_ context.Context, c git.Command) (string, error) {
 		"update-ref": f.updateRef, "symbolic-ref": f.symbolicRef, "rev-parse": f.revParse,
 		"diff": f.diff, "ls-files": f.lsFiles, "for-each-ref": f.forEachRef, "remote": f.remote,
 		"archive": f.archive, "clone": f.clone, "checkout": f.checkout,
+		"merge-base": f.mergeBaseCommand, "ls-tree": f.lsTree, "show": f.show,
 	}
 	handler, ok := commands[args[0]]
 	if !ok {
@@ -404,7 +406,11 @@ func (f *Fake) commit(c call) (string, *refusal) {
 	for name, data := range r.index {
 		tree[name] = data
 	}
-	cm := &commit{tree: tree, parent: parent, message: message, author: author, committer: committer, when: when.Truncate(time.Second)}
+	var parents []string
+	if parent != "" {
+		parents = []string{parent}
+	}
+	cm := &commit{tree: tree, parents: parents, message: message, author: author, committer: committer, when: when.Truncate(time.Second)}
 	sum := sha1.Sum([]byte(fmt.Sprintf("%v|%s|%s|%v|%v|%d|%d", sortedTree(tree), parent, message, author, committer, cm.when.Unix(), len(f.commits))))
 	id := hex.EncodeToString(sum[:])
 	f.commits[id] = cm
@@ -578,7 +584,9 @@ func (f *Fake) symbolicRef(c call) (string, *refusal) {
 	return "", nil
 }
 
-// rev-parse: `--show-prefix`, or the commit of each revision, `-q --verify` failing quietly for a missing one.
+// rev-parse: `--show-prefix`, `--git-common-dir` (the repository's .git,
+// absolute), or the commit of each revision, its tree with ^{tree}, `-q
+// --verify` failing quietly for a missing one.
 func (f *Fake) revParse(c call) (string, *refusal) {
 	r, bad := f.find(c.dir)
 	if bad != nil {
@@ -593,16 +601,25 @@ func (f *Fake) revParse(c call) (string, *refusal) {
 				out.WriteString(p + "/")
 			}
 			out.WriteString("\n")
+		case "--git-common-dir":
+			common := r.root
+			if r.common != "" {
+				common = r.common
+			}
+			out.WriteString(filepath.ToSlash(filepath.Join(common, ".git")) + "\n")
 		case "-q", "--quiet":
 			quiet = true
 		case "--verify":
 		default:
-			id, ok := f.resolve(r, a)
+			id, ok := f.resolveTree(r, a)
 			if !ok {
 				if quiet {
 					return "", refuse(1, "")
 				}
 				return "", refuse(128, "fatal: Needed a single revision")
+			}
+			if strings.HasSuffix(a, "^{tree}") {
+				id = treeID(f.commits[id].tree, "")
 			}
 			out.WriteString(id + "\n")
 		}
@@ -610,28 +627,61 @@ func (f *Fake) revParse(c call) (string, *refusal) {
 	return out.String(), nil
 }
 
-// diff: `diff --name-only [--no-renames] <revision> [--]`, the tracked paths
-// whose working tree differs from the revision, from the root, sorted.
+// diff: of two commits (diffCommits, reads.go), or `diff --name-only
+// [--no-renames] <revision> [--]`, the tracked paths whose working tree
+// differs from the revision, from the root, sorted.
 func (f *Fake) diff(c call) (string, *refusal) {
 	r, bad := f.find(c.dir)
 	if bad != nil {
 		return "", bad
 	}
 	var revs []string
-	nameOnly := false
+	o := diffOptions{renames: true, context: 3, src: "a/", dst: "b/"}
+	dashes := false
 	for _, a := range c.args {
 		switch {
+		case dashes:
+			return "", refuse(129, "fake git: diff takes no paths")
+		case a == "--":
+			dashes = true
 		case a == "--name-only":
-			nameOnly = true
-		case a == "--no-renames" || a == "--":
+			o.nameOnly = true
+		case a == "--name-status":
+			o.nameStatus = true
+		case a == "-z":
+			o.nul = true
+		case a == "--no-renames":
+			o.renames = false
+		case strings.HasPrefix(a, "--src-prefix="):
+			o.src = strings.TrimPrefix(a, "--src-prefix=")
+		case strings.HasPrefix(a, "--dst-prefix="):
+			o.dst = strings.TrimPrefix(a, "--dst-prefix=")
+		case strings.HasPrefix(a, "--unified=") || strings.HasPrefix(a, "-U") && len(a) > 2:
+			n, err := strconv.Atoi(strings.TrimPrefix(strings.TrimPrefix(a, "--unified="), "-U"))
+			if err != nil || n < 0 {
+				return "", refuse(129, "fake git: diff: bad %s", a)
+			}
+			o.context = n
 		case strings.HasPrefix(a, "-"):
 			return "", refuse(129, "fake git: diff has no %s", a)
 		default:
 			revs = append(revs, a)
 		}
 	}
-	if !nameOnly || len(revs) != 1 {
-		return "", refuse(129, "fake git: diff answers only --name-only against one revision")
+	switch {
+	case len(revs) == 2:
+		o.ends = [2]string{revs[0], revs[1]}
+		return f.diffCommits(r, o)
+	case len(revs) == 1 && strings.Contains(revs[0], ".."):
+		a, b, three := strings.Cut(revs[0], "...")
+		if !three {
+			a, b, _ = strings.Cut(revs[0], "..")
+		}
+		o.ends, o.symmetric = [2]string{a, b}, three
+		return f.diffCommits(r, o)
+	}
+	if !o.nameOnly || o.nameStatus || o.nul || len(revs) != 1 {
+		return "", refuse(129, "fake git: diff answers a range, or --name-only against one revision")
 	}
 	id, ok := f.resolve(r, revs[0])
 	if !ok {
