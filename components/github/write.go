@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"kern/filled"
-	"kern/host"
-	"kern/index"
+	"kern/v4/filled"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // The named JSON shapes of the write verbs' requests and their answer, so a

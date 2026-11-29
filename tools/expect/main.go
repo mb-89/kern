@@ -27,7 +27,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/kerntest"
+	"kern/v4/kerntest"
 )
 
 // Runner runs one test command in dir with env laid over the environment; a

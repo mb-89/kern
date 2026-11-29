@@ -2,9 +2,9 @@ package lsp
 
 import (
 	"github.com/nats-io/nats.go"
-	"kern/bus"
-	"kern/host"
-	"kern/mcp"
+	"kern/v4/bus"
+	"kern/v4/host"
+	"kern/v4/mcp"
 )
 
 // Host is the real core in the checkout at Root, reached as the MCP door

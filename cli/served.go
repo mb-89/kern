@@ -8,9 +8,9 @@ import (
 	"os"
 	"time"
 
-	"kern/host"
-	"kern/index"
-	"kern/mcp"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/mcp"
 )
 
 // servedFlags are a served output's verb's flags: the core's, how long to

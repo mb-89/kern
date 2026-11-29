@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/host"
+	"kern/v4/host"
 )
 
 // Git is the git door's shell rule: a shell's git SUBCOMMAND that the

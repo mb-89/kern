@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // A deny is printed in the shape the payload's host reads: hookSpecificOutput

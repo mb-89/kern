@@ -15,7 +15,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // Expectations is one component's expectation file, kept beside its tests: what

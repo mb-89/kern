@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
-	"kern/kerntest"
+	"kern/v4/index"
+	"kern/v4/kerntest"
 )
 
 // counter writes numbers: 1 to its config upto.

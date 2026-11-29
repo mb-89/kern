@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"kern/bus"
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/bus"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // callerArg makes this test binary a caller's process: it calls "kept run"

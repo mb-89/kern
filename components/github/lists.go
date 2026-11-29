@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // listKind is one family of list reads: its output, its verb, the tool that

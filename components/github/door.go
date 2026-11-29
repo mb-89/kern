@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"kern/host"
+	"kern/v4/host"
 )
 
 // owned are the gh commands the GitHub component has a command of its own

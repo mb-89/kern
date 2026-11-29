@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/lint"
+	"kern/v4/lint"
 )
 
 // skippedDirs are the folders a checkout of kern holds that git does not

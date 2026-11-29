@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // whereArg makes this test binary a placed process that writes, into the

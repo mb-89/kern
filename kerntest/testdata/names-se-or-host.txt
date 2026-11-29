@@ -16,6 +16,7 @@ host-hook	cli/deny_test.go	permissionDecision
 host-hook	cli/deny_test.go	tool_input
 host-hook	cli/deny_test.go	tool_name
 host-hook	components/files/README.md	PreToolUse
+host-hook	components/files/route.go	"Bash"
 host-hook	components/files/route.go	PreToolUse
 host-hook	components/files/route_test.go	"Bash"
 host-hook	components/files/route_test.go	PostToolUse
@@ -40,6 +41,8 @@ host-hook	components/github/lists_test.go	mcp__github__
 host-hook	components/github/lists_test.go	tool_input
 host-hook	components/github/lists_test.go	tool_name
 host-hook	components/github/lists_test.go	tool_response
+host-hook	components/github/open_test.go	PostToolUse
+host-hook	components/github/open_test.go	mcp__github__
 host-hook	components/github/proxy_test.go	PostToolUse
 host-hook	components/github/proxy_test.go	SessionStart
 host-hook	components/github/proxy_test.go	mcp__github__
@@ -61,6 +64,13 @@ host-hook	components/github/step_test.go	tool_name
 host-hook	components/github/step_test.go	tool_response
 host-hook	components/github/write_test.go	PostToolUse
 host-hook	components/github/write_test.go	mcp__github__
+host-hook	components/hooks/README.md	PreToolUse
+host-hook	components/hooks/README.md	tool_input
+host-hook	components/hooks/README.md	tool_name
+host-hook	components/hooks/hooks.go	tool_input
+host-hook	components/hooks/hooks.go	tool_name
+host-hook	components/hooks/hooks_test.go	"Bash"
+host-hook	components/hooks/hooks_test.go	PreToolUse
 host-hook	components/session/session_test.go	"Bash"
 host-hook	components/session/session_test.go	PostToolUse
 host-hook	components/session/session_test.go	tool_input
@@ -97,6 +107,8 @@ host-hook	docs/mcp.md	tool_name
 host-hook	host/core.go	PostToolUse
 host-hook	host/core.go	SessionEnd
 host-hook	host/declared.go	PostToolUse
+host-hook	host/door.go	"Bash"
+host-hook	host/door.go	PreToolUse
 host-hook	host/host_test.go	PreToolUse
 host-hook	host/host_test.go	SessionEnd
 host-hook	host/host_test.go	SessionStart
@@ -144,6 +156,7 @@ se-doc-link	components/files/README.md	../../docs/mcp.md#the-mcp-door
 se-doc-link	components/lsp/README.md	../../docs/language-server.md#generated-files
 se-doc-link	lint/lint_test.go	../README.md
 se-doc-link	lint/lint_test.go	../src/main.go
+se-file	.github/workflows/release.yml	.se/ci
 se-file	AGENTS.md	scripts/setup.sh
 se-file	AGENTS.md	scripts/work_tickets.py
 se-file	AGENTS.md	se.toml
@@ -167,6 +180,8 @@ se-file	docs/retro-2026-11-22-to-24.md	scripts/se_start.py
 se-file	docs/retro-2026-11-22-to-24.md	scripts/work_tickets.py
 se-file	docs/retro-2026-11-22-to-24.md	se.toml
 se-file	docs/tests.md	se.toml
+se-file	docs/upgrading.md	scripts/generated.py
+se-file	docs/upgrading.md	scripts/se_modules.py
 se-file	forbid/forbid_test.go	.se/record
 se-file	generated.yaml	scripts/generated.py
 se-file	git/contract_test.go	scripts/adhoc.py
@@ -194,6 +209,8 @@ se-file	template/AGENTS.md	se.toml
 se-file	template/README.md	scripts/se_workflows.py
 se-file	template/README.md	se.toml
 se-file	template/tests/test_go.py	se.toml
+se-file	tools/release/api_test.go	.se/ci
+se-file	tools/release/main.go	scripts/se_modules.py
 se-file	tools/release/main.go	se.toml
 se-file	tools/release/release_test.go	se.toml
 se-name	.gitattributes	SE
@@ -206,6 +223,7 @@ se-name	components/files/template_test.go	SE
 se-name	components/github/README.md	SE
 se-name	components/github/github.go	SE
 se-name	components/github/write_test.go	SE
+se-name	components/hooks/README.md	SE
 se-name	contract/kern_test.go	SE
 se-name	docs/components.md	SE
 se-name	docs/language-server.md	SE
@@ -214,6 +232,7 @@ se-name	docs/mcp.md	SE
 se-name	docs/release.md	SE
 se-name	docs/retro-2026-11-22-to-24.md	SE
 se-name	docs/tests.md	SE
+se-name	docs/upgrading.md	SE
 se-name	filled/filled.go	SE
 se-name	generated.yaml	SE
 se-name	git/contract_test.go	SE
@@ -242,6 +261,7 @@ se-name	template/RUNME.ps1	SE
 se-name	template/RUNME.sh	SE
 se-name	template/go.mod	SE
 se-name	template/se.toml	SE
+se-name	tools/release/api_test.go	SE
 se-name	tools/release/main.go	SE
 se-name	tools/release/release_test.go	SE
 se-variable	.github/workflows/check.yml	SE_COMPONENT_KINDS

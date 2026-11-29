@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // An inlet and an ear for the host's events are an I/O component's alone.

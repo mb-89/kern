@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	"kern/bus"
-	"kern/index"
+	"kern/v4/bus"
+	"kern/v4/index"
 )
 
 // The waits of the core on a declared component's process.

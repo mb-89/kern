@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // gate is an I/O component whose verb accept answers what it accepts and

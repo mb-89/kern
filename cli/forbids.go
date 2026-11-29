@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"kern/forbid"
-	"kern/index"
+	"kern/v4/forbid"
+	"kern/v4/index"
 )
 
 // runForbids scans the checkout's components against the forbid lists of the

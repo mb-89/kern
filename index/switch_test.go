@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
-	"kern/index/fixture"
+	"kern/v4/index"
+	"kern/v4/index/fixture"
 )
 
 // The catalog check refuses a wire to a switched-off instance, naming the

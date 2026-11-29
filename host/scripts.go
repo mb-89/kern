@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // Counting an agent's ad hoc scripts, SE's docs/go-core.md "Scripts are ad

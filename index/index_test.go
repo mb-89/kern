@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
-	"kern/index/fixture"
-	"kern/kerntest"
+	"kern/v4/index"
+	"kern/v4/index/fixture"
+	"kern/v4/kerntest"
 )
 
 // source is a fixture component whose outputs a test commits, as an I/O component commits what comes in.

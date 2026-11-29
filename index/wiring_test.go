@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 type limits struct {

@@ -7,8 +7,8 @@ import (
 	"io"
 	"strings"
 
-	"kern/filled"
-	"kern/index"
+	"kern/v4/filled"
+	"kern/v4/index"
 )
 
 // The commands' request ports, bound to the module's own verbs where the

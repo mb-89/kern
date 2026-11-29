@@ -11,10 +11,10 @@ import (
 	"sync"
 	"testing"
 
-	"kern/bus"
-	"kern/index"
-	"kern/kerntest"
-	"kern/waiting"
+	"kern/v4/bus"
+	"kern/v4/index"
+	"kern/v4/kerntest"
+	"kern/v4/waiting"
 )
 
 // The suite's cases, in cases.json: each runs against the Go fake here, the

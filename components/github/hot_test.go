@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/github"
-	"kern/git"
-	"kern/home"
-	"kern/index"
-	"kern/index/fixture"
-	"kern/kerntest"
+	"kern/v4/components/github"
+	"kern/v4/git"
+	"kern/v4/home"
+	"kern/v4/index"
+	"kern/v4/index/fixture"
+	"kern/v4/kerntest"
 )
 
 // The GitHub component's hot test (docs/tests.md "Hot tests"): every expectation

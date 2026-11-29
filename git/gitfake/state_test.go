@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
-	_ "kern/git/gitfake" // registers the state-file reader
+	"kern/v4/git"
+	_ "kern/v4/git/gitfake" // registers the state-file reader
 )
 
 // The state file SE's Python fake writes (testdata/state, which SE's

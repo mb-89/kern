@@ -27,9 +27,9 @@ import (
 	"sync"
 	"time"
 
-	"kern/host"
-	"kern/lint"
-	"kern/mcp"
+	"kern/v4/host"
+	"kern/v4/lint"
+	"kern/v4/mcp"
 )
 
 // Command is the core's command the server asks (components/lsp.Command).

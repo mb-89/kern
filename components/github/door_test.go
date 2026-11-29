@@ -8,10 +8,10 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"kern/components/github"
-	"kern/host"
-	"kern/index"
-	"kern/mcp"
+	"kern/v4/components/github"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/mcp"
 )
 
 // door serves the MCP door against the real core, which carries g, and

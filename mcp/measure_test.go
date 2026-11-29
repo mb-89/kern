@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"kern/host"
+	"kern/v4/host"
 )
 
 // untouched is a core the test fails on the moment anything asks it:

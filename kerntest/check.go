@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // Check is the completeness check over a wiring: among the components the

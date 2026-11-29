@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"kern/components/github"
-	"kern/host"
-	"kern/index"
+	"kern/v4/components/github"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // An I/O module's zero value does no I/O (README.md "Its options"): the

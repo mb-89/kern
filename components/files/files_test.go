@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/files"
-	"kern/host"
-	"kern/index"
-	"kern/kerntest"
-	"kern/waiting"
+	"kern/v4/components/files"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/kerntest"
+	"kern/v4/waiting"
 )
 
 // fed is a watcher the case feeds by hand: it decides what arrives and when,

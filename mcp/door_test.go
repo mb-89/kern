@@ -16,9 +16,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // fakeCore is the core as a test plays it: it stands once started, after

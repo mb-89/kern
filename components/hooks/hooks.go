@@ -19,8 +19,8 @@ import (
 	"strings"
 	"sync"
 
-	"kern/host"
-	"kern/index"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // Name is the component's name, which the wiring's instances name.

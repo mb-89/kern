@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/github"
-	"kern/index"
+	"kern/v4/components/github"
+	"kern/v4/index"
 )
 
 // opener is another component, which lists a repository's open work through

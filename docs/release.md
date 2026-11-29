@@ -70,6 +70,26 @@ package = "./cmd/kern"
 | nats-server v2.11.9 linux-amd64, 6.35 MB, from its GitHub release through the container's proxy: the same steps | 0.68 to 1.27 s |
 | building the six, `go run ./tools/release build`, warm module cache | 17.5 to 18.7 s each, 110 s in all |
 
+## The major in the path
+
+kern follows Go's import compatibility rule: from major 2 on, the module path carries the major,
+so `go.mod` names `kern/v4` at 4.x and every import reads `kern/v4/<package>`. A consumer requires
+`kern/v4 v4.<minor>.<patch>`, never a `+incompatible` version.
+
+- **Rename at each major:** the landing whose kind is major renames the module to `kern/v<N>` on
+  `main` and rewrites every import in kern and in `template/` (the template's `require` and
+  `replace` included), mechanically: a tool such as gomajor, or a rewrite of `"kern/v<N-1>/` to
+  `"kern/v<N>/`. No `v<N>/` copy folder: the history stays on one branch.
+  `tools/release`'s test `TestKernsModulePathCarriesItsMajor` holds the path to `release.toml`'s
+  major, or the next one on the branch that renames it.
+- **An optional facade:** an old API may stay importable as a thin facade over the new one, at the
+  old path, each name forwarding to the new major's and marked `Deprecated: <what to use instead>`.
+- **At most two APIs:** the current major and one facade, never more.
+- **The facade retires** as soon as no known consumer imports it, and at the latest with the next
+  major.
+- **The upgrade guide** ([upgrading.md](upgrading.md)) names the import rewrite in the major's
+  section.
+
 ## The battery
 
 `kern-battery.yml` is the reusable CI every kern application calls. SE ships it to each

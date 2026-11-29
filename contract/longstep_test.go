@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"kern/bus"
-	"kern/cli"
-	"kern/host"
-	"kern/index"
-	"kern/waiting"
+	"kern/v4/bus"
+	"kern/v4/cli"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // The long step's limit, shortened (docs/tests.md "Tests"): replyDefault replaces

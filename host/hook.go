@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	"kern/bus"
+	"kern/v4/bus"
 )
 
 // HookWait is how long a hook waits for the core, a start in progress

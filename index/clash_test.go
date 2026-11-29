@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // The catalog refuses a component that declares a port and a verb of one

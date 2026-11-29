@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/kerntest"
+	"kern/v4/kerntest"
 )
 
 // exited is a test command that ran and failed.

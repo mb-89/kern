@@ -20,7 +20,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // Dir is the folder of the checkout the scan reads: where an application

@@ -12,10 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"kern/host"
-	"kern/lint"
-	"kern/lsp"
-	"kern/mcp"
+	"kern/v4/host"
+	"kern/v4/lint"
+	"kern/v4/lsp"
+	"kern/v4/mcp"
 )
 
 // LintWait is how long `lint` waits for the core it starts or attaches to.

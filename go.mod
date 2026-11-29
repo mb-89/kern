@@ -1,4 +1,4 @@
-module kern
+module kern/v4
 
 go 1.25.14
 

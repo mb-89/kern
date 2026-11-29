@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // A new expectation is pending until its claimer first meets it (docs/tests.md

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // Pool is the expectations of every reader whose file it read, by the name

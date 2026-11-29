@@ -48,8 +48,8 @@ import (
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
-	gitdoor "kern/git"
-	"kern/home"
+	gitdoor "kern/v4/git"
+	"kern/v4/home"
 )
 
 // Settings is the file that owns kern's version and its release URL.

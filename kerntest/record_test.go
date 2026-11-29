@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/index"
-	"kern/kerntest"
+	"kern/v4/index"
+	"kern/v4/kerntest"
 )
 
 // The hot tests of docs/tests.md "Hot tests": an I/O module met against the real

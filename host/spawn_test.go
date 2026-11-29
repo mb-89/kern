@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/host"
-	"kern/waiting"
+	"kern/v4/host"
+	"kern/v4/waiting"
 )
 
 // spawnedArg makes this test binary a core that host.Start spawned: it is

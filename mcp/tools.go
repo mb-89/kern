@@ -16,7 +16,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // The door's own tools, beside one per instance that offers read-only

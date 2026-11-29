@@ -6,7 +6,7 @@ package main
 import (
 	"os"
 
-	"kern/cli"
+	"kern/v4/cli"
 	// The application's Go components, one blank import each:
 	// _ "example.com/app/components/<name>"
 )

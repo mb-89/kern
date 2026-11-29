@@ -6,8 +6,8 @@ import (
 	"fmt"
 
 	"github.com/nats-io/nats.go"
-	"kern/bus"
-	"kern/host"
+	"kern/v4/bus"
+	"kern/v4/host"
 )
 
 // Core is the core as the door reaches it: the real one in the checkout

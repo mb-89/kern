@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"kern/host"
-	"kern/index"
-	"kern/kerntest"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/kerntest"
 )
 
 // A call the fake gives up as the core does: call.core.abandon's

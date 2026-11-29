@@ -7,9 +7,9 @@ import (
 	"sync"
 	"testing"
 
-	"kern/components/github"
-	"kern/filled"
-	"kern/index"
+	"kern/v4/components/github"
+	"kern/v4/filled"
+	"kern/v4/index"
 )
 
 // sealed is the seal the fake template component's fill makes: a value of the

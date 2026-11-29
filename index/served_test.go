@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // An output served under one name carries the name and when an agent reads

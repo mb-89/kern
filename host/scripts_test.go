@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"kern/bus"
-	gitdoor "kern/git"
-	"kern/host"
-	"kern/index"
+	"kern/v4/bus"
+	gitdoor "kern/v4/git"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // The conservative parsing: an ordinary command names no script, and a script

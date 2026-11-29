@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/host"
-	"kern/index"
+	"kern/v4/host"
+	"kern/v4/index"
 )
 
 // servedCatalog is a core's catalog with one output served under one name,

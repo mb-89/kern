@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
-	"kern/kerntest"
+	"kern/v4/index"
+	"kern/v4/kerntest"
 )
 
 func wiring(t *testing.T, components ...string) index.Wiring {

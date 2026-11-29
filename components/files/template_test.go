@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/files"
-	"kern/filled"
-	"kern/index"
+	"kern/v4/components/files"
+	"kern/v4/filled"
+	"kern/v4/index"
 )
 
 // gate is a fake of an application's template component: its verb accept

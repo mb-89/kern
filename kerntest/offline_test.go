@@ -14,7 +14,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"kern/offline"
+	"kern/v4/offline"
 )
 
 // kern's suite runs with the network cut (docs/tests.md "Tests"): every folder
@@ -54,7 +54,7 @@ func uncut(fsys fs.FS) ([]string, error) {
 			return err
 		}
 		for _, imp := range f.Imports {
-			if v, _ := strconv.Unquote(imp.Path.Value); v == "kern/offline" {
+			if v, _ := strconv.Unquote(imp.Path.Value); v == "kern/v4/offline" {
 				cut[dir] = true
 			}
 		}
@@ -77,7 +77,7 @@ func TestEveryTestBinaryRunsWithTheNetworkCut(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(found) > 0 {
-		t.Fatalf("a test package that does not cut the network (README.md \"Tests\"): add a test file offline_test.go with import _ \"kern/offline\" to\n  %s", strings.Join(found, "\n  "))
+		t.Fatalf("a test package that does not cut the network (README.md \"Tests\"): add a test file offline_test.go with import _ \"kern/v4/offline\" to\n  %s", strings.Join(found, "\n  "))
 	}
 }
 
@@ -89,12 +89,12 @@ func TestTheNetworkCheckNamesAFolderWhoseTestsDoNotCut(t *testing.T) {
 		"go.mod":                       {Data: []byte("module kern\n")},
 		"bus/bus_test.go":              {Data: []byte("package bus\n\nimport \"testing\"\n")},
 		"host/host_test.go":            {Data: []byte("package host_test\n\nimport \"testing\"\n")},
-		"host/offline_test.go":         {Data: []byte("package host_test\n\nimport _ \"kern/offline\"\n")},
+		"host/offline_test.go":         {Data: []byte("package host_test\n\nimport _ \"kern/v4/offline\"\n")},
 		"template/go.mod":              {Data: []byte("module app\n")},
 		"template/app_test.go":         {Data: []byte("package app\n")},
 		"forbid/testdata/x/x_test.go":  {Data: []byte("package x\n")},
 		"components/files/files.go":    {Data: []byte("package files\n")},
-		"components/clock/one_test.go": {Data: []byte("package clock\n\nimport offline \"kern/offline\"\n\nvar _ = offline.Closed\n")},
+		"components/clock/one_test.go": {Data: []byte("package clock\n\nimport offline \"kern/v4/offline\"\n\nvar _ = offline.Closed\n")},
 	}
 	found, err := uncut(fsys)
 	if err != nil {
