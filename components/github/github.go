@@ -257,7 +257,7 @@ func New(o Options) *GitHub {
 		index.IO(), index.Forbids(Forbidden),
 		index.Config("backend", Auto, "auto, token, proxy or relay: auto takes the token where one is found outside a cloud session, else the proxy where GET /rate_limit through the environment's HTTPS proxy answers 200 without a token, else the relay."),
 		index.Config("api", "https://api.github.com", "The REST API the token and proxy backends read."),
-		index.Config("refresh", "2m", "How often the token and proxy backends read each snapshot it holds again, with its ETag, counted on the clock's second it reads; 0s reads none again. The relay answers a snapshot younger than it without asking."),
+		index.Config("refresh", "2m", "How often the token and proxy backends read each snapshot it holds again, with its ETag, counted on the clock's second it reads; a thread of comments sends its cheap check first and reads its pages only where that moved; 0s reads none again. The relay answers a snapshot younger than it without asking."),
 		index.Config("relay-wait", "0s", "How long a relay read waits for the session's tool answer before it fails, naming the outbox step."),
 		index.Config("pace-max", "60s", "The longest rate-limit wait the token and proxy backends sit out; a longer one fails the read."),
 		index.Config("step-wait", "60m", "The longest a step of the verb step waits for the session's tool answer; a step asks its own wait up to it."),
@@ -459,6 +459,9 @@ func (g *GitHub) read(k kind, r Ref) (Snapshot, error) {
 // readToken reads through REST, with the token or through the proxy, writes
 // the snapshot and holds it for the refresh.
 func (g *GitHub) readToken(rest *rest, k kind, r Ref) (Snapshot, error) {
+	if k.port == comments.port {
+		return g.threadToken(rest, r)
+	}
 	data, err := rest.read(k, r)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("github %s %s: %w", k.verb, Key(r), err)
@@ -472,8 +475,9 @@ func (g *GitHub) readToken(rest *rest, k kind, r Ref) (Snapshot, error) {
 }
 
 // Refresh reads every snapshot and list the REST backend holds again, each
-// page with its ETag, so an unchanged one costs no quota; it is what the
-// refresh runs.
+// page with its ETag, so an unchanged one costs no quota; a thread of
+// comments and the open lists send their cheap check first and read their
+// pages only where it moved. It is what the refresh runs.
 func (g *GitHub) Refresh() {
 	g.mu.Lock()
 	held := make([]func(), 0, len(g.held))

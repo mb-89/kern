@@ -198,3 +198,56 @@ func TestWatchersTestIsAnsweredFromTheHotTestsRecordings(t *testing.T) {
 		t.Fatalf("given issue 1 is read, titles is %+v", got)
 	}
 }
+
+// The replies fixture reads an issue's comments through names alone: its
+// test is answered on the fake core from its own expectation file and the
+// GitHub hot test's recordings beside it (replies.expect.recorded.json), the
+// verb's answer and the name's value both, and fakes nothing of the
+// component that claims them.
+func TestRepliesReadsCommentsThroughTheNamesAlone(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile("replies.expect.recorded.json")
+	must(t, err)
+	var recs struct {
+		Recordings []struct {
+			Expect int `json:"expect"`
+			Answer struct {
+				Data []fixture.Comment `json:"data"`
+			} `json:"answer"`
+		} `json:"recordings"`
+	}
+	must(t, json.Unmarshal(data, &recs))
+	var real []fixture.Comment
+	for _, r := range recs.Recordings {
+		if r.Expect == 1 {
+			real = r.Answer.Data
+		}
+	}
+	if len(real) == 0 || real[0].Body == "a comment" {
+		t.Fatalf("no real thread is recorded: %+v", recs)
+	}
+	authors := []string{}
+	for _, c := range real {
+		authors = append(authors, c.User.Login)
+	}
+	f, err := kerntest.Expecting(fixture.Replies, "replies.expect.toml")
+	must(t, err)
+	for _, line := range f.Stale() {
+		t.Log(line)
+	}
+	want := fmt.Sprintf("owner/repo issue 1: %d comments, the last by %s", len(real), authors[len(authors)-1])
+	if text, err := f.Call("replies", "owner", "repo", "1"); err != nil || text != want {
+		t.Fatalf("replies answered %q, %v, want %q", text, err, want)
+	}
+	if asked := f.Requests(); len(asked) != 1 || asked[0].Port != "thread" {
+		t.Fatalf("replies asked %+v, and wants the one thread read", asked)
+	}
+	if err := f.Seed("threads", map[string]fixture.ThreadRead{}); err == nil {
+		t.Fatal("the fake took a seed, and wants the names' values from the expectations alone")
+	}
+	must(t, f.Given("the comments of issue 1 are read"))
+	must(t, f.Derive("authors"))
+	if got, _ := f.Out("authors"); fmt.Sprint(got.V) != "[owner.repo.1: "+strings.Join(authors, ", ")+"]" {
+		t.Fatalf("given the comments of issue 1 are read, authors is %+v", got)
+	}
+}

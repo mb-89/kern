@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -115,15 +116,19 @@ func pagedFake(t *testing.T) (*fakeGitHub, string) {
 	f.links[fmt.Sprintf(issues, 1)] = `<` + srv.URL + fmt.Sprintf(issues, 2) + `>; rel="next", <` + srv.URL + fmt.Sprintf(issues, 2) + `>; rel="last"`
 	f.bodies["/repos/alice/demo/pulls?page=1&per_page=100&state=closed"] = `[{"number": 8}, {"number": 6}]`
 	thread := "/repos/alice/demo/issues/7/comments?page=%d&per_page=100"
-	f.bodies[fmt.Sprintf(thread, 1)] = `[{"id": 101}, {"id": 102}]`
-	f.bodies[fmt.Sprintf(thread, 2)] = `[{"id": 103}]`
+	f.bodies[fmt.Sprintf(thread, 1)] = `[{"id": 101, "updated_at": "2026-11-13T08:00:00Z"}, {"id": 102, "updated_at": "2026-11-13T08:20:00Z"}]`
+	f.bodies[fmt.Sprintf(thread, 2)] = `[{"id": 103, "updated_at": "2026-11-13T08:10:00Z"}]`
+	// The thread's cheap check: its comments updated since the newest it holds.
+	f.bodies[strings.ToLower("/repos/alice/demo/issues/7/comments?per_page=100&since=2026-11-13T08%3A20%3A00Z")] = `[{"id": 102, "updated_at": "2026-11-13T08:20:00Z"}]`
 	f.links[fmt.Sprintf(thread, 1)] = `<` + srv.URL + fmt.Sprintf(thread, 2) + `>; rel="next"`
 	return f, srv.URL
 }
 
 // The token backend lists through REST, every page, each page with its own
 // ETag: the list name holds every item with its read time, and the refresh
-// reads each page again and is answered 304 from what it holds.
+// reads each page again and is answered 304 from what it holds. A thread's
+// first refresh sends its cheap check, which holds no ETag yet, and so reads
+// its pages again (thread_test.go has the check).
 func TestTheTokenBackendListsEveryPageWithETags(t *testing.T) {
 	t.Parallel()
 	f, api := pagedFake(t)
@@ -157,11 +162,13 @@ func TestTheTokenBackendListsEveryPageWithETags(t *testing.T) {
 	clk.move(2 * time.Minute)
 	b.at(t, 120)
 	asked, answered := f.log()
-	if again := fmt.Sprint(answered[len(before):]); again != "[304 304 304 304 304]" {
-		t.Fatalf("the refresh was answered %v, and wants every page of the three reads 304: asked %q", again, asked[len(before):])
+	again := append([]int{}, answered[len(before):]...)
+	sort.Ints(again)
+	if fmt.Sprint(again) != "[200 200 304 304 304 304 304]" {
+		t.Fatalf("the refresh was answered %v, and wants every page of the three reads 304 after the thread's first check: asked %q", again, asked[len(before):])
 	}
 	for _, a := range asked[len(before):] {
-		if !strings.Contains(a, ` "`) {
+		if !strings.Contains(a, ` "`) && a != "/repos/alice/demo/issues/7" && !strings.Contains(a, "since=") {
 			t.Fatalf("the refresh asked %q without its ETag", a)
 		}
 	}

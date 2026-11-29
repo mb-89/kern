@@ -113,31 +113,45 @@ func (c *rest) get(path string) (any, error) {
 	return body, err
 }
 
-// unchanged says whether path answers 304 to the ETag it holds: a request
-// that costs no quota where it does. A path it holds no ETag for, or one
-// whose answer carries none, is changed.
+// checkKey is the key a cheap check's ETag is held at: apart from the read of
+// the same path, so a read that moves the path's ETag never makes a check
+// answer unchanged for what its own reader has not read.
+func checkKey(path string) string { return "check " + path }
+
+// unchanged says whether path answers 304 to the ETag the last check of it
+// held: a request that costs no quota where it does. A path it holds no ETag
+// for, or one whose answer carries none, is changed.
 func (c *rest) unchanged(path string) (bool, error) {
-	_, _, same, err := c.fetch(path)
+	_, _, same, err := c.fetch(checkKey(path), path)
 	return same, err
+}
+
+// forget drops the ETags the checks of paths hold, so their next check is changed.
+func (c *rest) forget(paths []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, p := range paths {
+		delete(c.cache, checkKey(p))
+	}
 }
 
 // page reads one path, as fetch does, without whether it was unchanged.
 func (c *rest) page(path string) (any, bool, error) {
-	body, next, _, err := c.fetch(path)
+	body, next, _, err := c.fetch(path, path)
 	return body, next, err
 }
 
-// fetch reads one path, with its ETag where it holds one, waiting out a rate
-// limit up to paceMax each time and attempts times in all; it answers the
-// body, whether its Link header names a next page and whether GitHub
-// answered 304, the body being the one it held.
-func (c *rest) fetch(path string) (any, bool, bool, error) {
+// fetch reads one path, with the ETag held at key where it holds one,
+// waiting out a rate limit up to paceMax each time and attempts times in all;
+// it answers the body, whether its Link header names a next page and whether
+// GitHub answered 304, the body being the one it held.
+func (c *rest) fetch(key, path string) (any, bool, bool, error) {
 	for attempt := 1; ; attempt++ {
 		if err := c.paced("GET " + path); err != nil {
 			return nil, false, false, err
 		}
 		c.mu.Lock()
-		prev, held := c.cache[path]
+		prev, held := c.cache[key]
 		c.mu.Unlock()
 		ctx, cancel := host.Within(context.Background(), c.clock, RequestWait)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.api+path, nil)
@@ -173,7 +187,7 @@ func (c *rest) fetch(path string) (any, bool, bool, error) {
 			next := hasNext(resp.Header.Get("Link"))
 			if etag := resp.Header.Get("ETag"); etag != "" {
 				c.mu.Lock()
-				c.cache[path] = cached{etag: etag, body: v, next: next}
+				c.cache[key] = cached{etag: etag, body: v, next: next}
 				c.mu.Unlock()
 			}
 			return v, next, false, nil

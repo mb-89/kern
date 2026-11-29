@@ -1,0 +1,21 @@
+# What the replies fixture's tests expect of the comment reads it relies on (docs/tests.md
+# "Expectations"). No line names the component that answers them: an I/O module claims them, and
+# its hot test records the real answers beside this file, in replies.expect.recorded.json
+# (docs/tests.md "Hot tests"). owner and repo are placeholders: the GitHub hot test reads the
+# checkout's home in their place.
+
+# An issue's comments read names the repository, the issue, when it was read, and every comment
+# with its id, its author and its text.
+[[expect]]
+name = "github.comment-list"
+request = "thread"
+ask = { owner = "owner", repo = "repo", number = 1 }
+answer = { repo = "owner/repo", number = 1, read = "2026-11-22T09:00:00Z", data = [{ id = 1, user = { login = "owner" }, body = "a comment" }] }
+exact = ["answer.repo", "answer.number"]
+
+# Once the comments of issue 1 are read, the comments name holds them at owner.repo.1.
+[[expect]]
+name = "github.comments"
+port = "threads"
+given = "the comments of issue 1 are read"
+value = { "owner.repo.1" = { repo = "owner/repo", number = 1, read = "2026-11-22T09:00:00Z", data = [{ id = 1, user = { login = "owner" }, body = "a comment" }] } }

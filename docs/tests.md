@@ -184,10 +184,12 @@ world.
   required check, so its failure blocks no unrelated work: it opens an issue, `hot test failed`,
   or comments on the one still open. A change to an I/O module runs its hot test and commits the
   recordings it writes.
-- **The worked example.** The GitHub component claims `github.issues` and its read verbs
-  (`components/github/expect.toml`, `hot_test.go`). The watcher fixture
+- **The worked example.** The GitHub component claims `github.issues`, `github.comments` and its
+  read verbs (`components/github/expect.toml`, `hot_test.go`). The watcher fixture
   (`index/fixture/watcher.expect.toml`) expects `github.issue` and `github.issues`, and its test
-  is answered from the real recordings beside it.
+  is answered from the real recordings beside it. The replies fixture
+  (`index/fixture/replies.expect.toml`) expects `github.comment-list` and `github.comments`: an
+  issue's comments read through the names alone.
 
 ## Pending expectations
 

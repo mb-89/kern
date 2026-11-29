@@ -198,3 +198,80 @@ var Watcher = index.Declare("watcher", "Watches issues.",
 		}, nil
 	}),
 )
+
+// Comment is what the replies fixture reads of one comment as its tracker
+// answers it: which comment, who wrote it and what it says.
+type Comment struct {
+	ID   int64 `json:"id"`
+	User struct {
+		Login string `json:"login"`
+	} `json:"user"`
+	Body string `json:"body"`
+}
+
+// ThreadRead is what the replies fixture relies on of an issue's comments
+// read: which issue, when they were read, and every comment, in order.
+type ThreadRead struct {
+	Repo   string    `json:"repo"`
+	Number int       `json:"number"`
+	Read   time.Time `json:"read"`
+	Data   []Comment `json:"data"`
+}
+
+// Thread is the replies fixture's request port to an issue's comments read.
+var Thread = index.Request[IssueRef, ThreadRead]("thread", "Reads an issue's comments.")
+
+type repliesIn struct {
+	Threads map[string]ThreadRead `index:"threads"`
+}
+
+// Replies reads an issue's comments of an outside tracker through names
+// alone, as an application's port does: the verb it asks and the family it
+// reads are all it knows of the component that answers them
+// (replies.expect.toml).
+var Replies = index.Declare("replies", "Reads the comments of issues.",
+	Thread,
+	index.Derived("authors", []string{}, "Each thread read, as <key>: its authors in order, in key order.", func(in repliesIn) ([]string, error) {
+		keys := make([]string, 0, len(in.Threads))
+		for k := range in.Threads {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		out := make([]string, 0, len(keys))
+		for _, k := range keys {
+			authors := []string{}
+			for _, c := range in.Threads[k].Data {
+				authors = append(authors, c.User.Login)
+			}
+			out = append(out, k+": "+strings.Join(authors, ", "))
+		}
+		return out, nil
+	}),
+	index.Command(index.CommandDecl{
+		Name:    "replies",
+		Usage:   "replies OWNER REPO NUMBER",
+		Summary: "Read one issue's comments.",
+		Help:    "Reads the comments and says how many there are and who wrote the last.",
+		Group:   "Fixtures",
+		Class:   index.Batch,
+	}, func(_ struct{}, args []string) (index.Result, error) {
+		if len(args) != 3 {
+			return index.Result{}, fmt.Errorf("replies takes an owner, a repository and a number")
+		}
+		n, err := strconv.Atoi(args[2])
+		if err != nil {
+			return index.Result{}, fmt.Errorf("replies: %q is no number", args[2])
+		}
+		return index.Result{
+			Requests: []index.Ask{Thread.Ask(IssueRef{Owner: args[0], Repo: args[1], Number: n})},
+			Then: func(answers []any) (index.Result, error) {
+				t := Thread.Answer(answers[0])
+				if len(t.Data) == 0 {
+					return index.Result{Text: fmt.Sprintf("%s issue %d: no comments", t.Repo, t.Number)}, nil
+				}
+				last := t.Data[len(t.Data)-1]
+				return index.Result{Text: fmt.Sprintf("%s issue %d: %d comments, the last by %s", t.Repo, t.Number, len(t.Data), last.User.Login)}, nil
+			},
+		}, nil
+	}),
+)
