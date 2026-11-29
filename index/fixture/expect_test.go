@@ -196,3 +196,27 @@ func TestWatchersTestIsAnsweredFromTheHotTestsRecordings(t *testing.T) {
 		t.Fatalf("given issue 1 is read, titles is %+v", got)
 	}
 }
+
+// The replies fixture reads an issue's comments through names alone: its
+// test is answered from its own expectation file on the fake core, the verb's
+// answer and the name's value both, and fakes nothing of the component that
+// claims them.
+func TestRepliesReadsCommentsThroughTheNamesAlone(t *testing.T) {
+	t.Parallel()
+	f, err := kerntest.Expecting(fixture.Replies, "replies.expect.toml")
+	must(t, err)
+	if text, err := f.Call("replies", "owner", "repo", "1"); err != nil || text != "owner/repo issue 1: 1 comments, the last by owner" {
+		t.Fatalf("replies answered %q, %v", text, err)
+	}
+	if asked := f.Requests(); len(asked) != 1 || asked[0].Port != "thread" {
+		t.Fatalf("replies asked %+v, and wants the one thread read", asked)
+	}
+	if err := f.Seed("threads", map[string]fixture.ThreadRead{}); err == nil {
+		t.Fatal("the fake took a seed, and wants the names' values from the expectations alone")
+	}
+	must(t, f.Given("the comments of issue 1 are read"))
+	must(t, f.Derive("authors"))
+	if got, _ := f.Out("authors"); fmt.Sprint(got.V) != "[owner.repo.1: owner]" {
+		t.Fatalf("given the comments of issue 1 are read, authors is %+v", got)
+	}
+}

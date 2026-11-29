@@ -8,6 +8,10 @@ name = "github.issues"
 port = "issues"
 
 [[claim]]
+name = "github.comments"
+port = "comments"
+
+[[claim]]
 name = "github.issue"
 verb = "issue"
 

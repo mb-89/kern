@@ -50,6 +50,10 @@ func module(api string, tok func() (string, error), owner, repo string, now func
 				_, err := f.BeginServe("issue", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
 				return err
 			},
+			"the comments of issue 1 are read": func(f *kerntest.Fake) error {
+				_, err := f.BeginServe("comment-list", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
+				return err
+			},
 		}}
 }
 
@@ -175,6 +179,7 @@ func TestTheComponentMeetsThePooledExpectationsAgainstItsFake(t *testing.T) {
 	f.mu.Lock()
 	for _, home := range []string{"owner/repo", "alice/demo"} {
 		f.bodies["/repos/"+home+"/issues/1"] = `{"number": 1, "title": "The first", "state": "closed", "html_url": "https://github.com/` + home + `/issues/1", "user": {"login": "alice"}}`
+		f.bodies["/repos/"+home+"/issues/1/comments?page=1&per_page=100"] = `[{"id": 41, "user": {"login": "alice"}, "body": "The first word", "updated_at": "2026-11-13T08:00:00Z"}]`
 	}
 	f.mu.Unlock()
 	now := func() time.Time { return nine }
@@ -189,21 +194,28 @@ component = "github"
 [instances.watcher]
 component = "watcher"
 
+[instances.replies]
+component = "replies"
+
 [wires]
 "github.second" = "built-in"
 "github.issues" = "github/issues/<key>"
+"github.comments" = "github/comments/<key>"
 "watcher.issues" = "github/issues/<key>"
 "watcher.issue" = "github.issue"
+"replies.threads" = "github/comments/<key>"
+"replies.thread" = "github.comment-list"
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
 	watcher := kerntest.Module{Component: fixture.Watcher, File: filepath.Join(root, "index", "fixture", "watcher.expect.toml")}
-	if err := kerntest.Check(w, watcher); err == nil || !strings.Contains(err.Error(), `unclaimed: name "github.issue"`) {
-		t.Fatalf("a wiring whose watcher's names no one claims is complete: %v", err)
+	replies := kerntest.Module{Component: fixture.Replies, File: filepath.Join(root, "index", "fixture", "replies.expect.toml")}
+	if err := kerntest.Check(w, watcher, replies); err == nil || !strings.Contains(err.Error(), `unclaimed: name "github.issue"`) || !strings.Contains(err.Error(), `unclaimed: name "github.comment-list"`) {
+		t.Fatalf("a wiring whose readers' names no one claims is complete: %v", err)
 	}
-	if err := kerntest.Check(w, watcher, module(srv.URL, token(""), "owner", "repo", now)); err != nil {
-		t.Fatalf("a wiring that loads the component and the watcher: %v", err)
+	if err := kerntest.Check(w, watcher, replies, module(srv.URL, token(""), "owner", "repo", now)); err != nil {
+		t.Fatalf("a wiring that loads the component, the watcher and replies: %v", err)
 	}
 
 	recs, err := hotOf(srv.URL, token(""), "Alice", "Demo", now).Meet(p)
@@ -221,6 +233,10 @@ component = "watcher"
 	got, _ = json.Marshal(byName["github.issues"].Value)
 	if want := `{"owner.repo.1":{"data":{"state":"closed","title":"The first"},"number":1,"read":"2026-11-13T09:00:00Z","repo":"owner/repo"}}`; string(got) != want {
 		t.Errorf("the issues name's recording holds %s, want %s", got, want)
+	}
+	got, _ = json.Marshal(byName["github.comment-list"].Answer)
+	if want := `{"data":[{"body":"The first word","id":41,"user":{"login":"owner"}}],"number":1,"read":"2026-11-13T09:00:00Z","repo":"owner/repo"}`; string(got) != want {
+		t.Errorf("the comments' recording holds %s, want %s", got, want)
 	}
 	if text := strings.ToLower(fmt.Sprint(recs)); strings.Contains(text, "alice") || strings.Contains(text, "demo") {
 		t.Errorf("a recording names the home: %s", text)
