@@ -214,7 +214,7 @@ func Pack(path, name string, binary []byte) error {
 // Each release is cut by the one landing that assigns its version (kern's
 // AGENTS.md "The release"), so its title names what the release brings.
 func Notes(r Release, landing string) string {
-	notes := fmt.Sprintf("%s %s, for linux, darwin and windows on amd64 and arm64. Verify with sha256sum -c SHA256SUMS (README.md \"Release\").\n", r.Binary, r.Version)
+	notes := fmt.Sprintf("%s %s, for linux, darwin and windows on amd64 and arm64. Verify with sha256sum -c SHA256SUMS (docs/release.md \"Release\").\n", r.Binary, r.Version)
 	title, _, _ := strings.Cut(strings.TrimSpace(landing), "\n")
 	if head, rest, ok := strings.Cut(title, ": "); ok && strings.HasPrefix(head, "Integrate ") {
 		if branch := strings.TrimPrefix(head, "Integrate "); branch != "" && !strings.Contains(branch, " ") {
