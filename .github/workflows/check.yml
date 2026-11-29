@@ -56,9 +56,21 @@ jobs:
         working-directory: template
         run: uv run pytest -q
       # kern's release tool refuses a change to the binary's inputs since the tag release.toml names
-      # (docs/release.md "Release").
+      # (docs/release.md "Release"), unless the pull request's description states the binary's
+      # kind on its line `**Component kinds:** kern <kind>`, which this step hands it as
+      # $SE_COMPONENT_KINDS (tools/release KindsVariable). A push to main states none: the landing
+      # that reaches it has assigned the version.
       - name: The release guard passes
-        run: go run ./tools/release guard --dir .
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          kinds=$(printf '%s\n' "$PR_BODY" | sed -nE 's/^\*\*Component kinds:\*\*[[:space:]]*(.*)$/\1/p' | head -n 1 \
+            | grep -oE '\b[a-z][a-z0-9-]* (patch|minor|major)\b' | tr ' ' '=' | paste -sd, - || true)
+          if [ -n "$kinds" ]; then
+            echo "release guard: the description states $kinds"
+            export SE_COMPONENT_KINDS="$kinds"
+          fi
+          go run ./tools/release guard --dir .
       - name: kern passed on Windows
         env:
           PLATFORMS: ${{ needs.kern-platforms.result }}

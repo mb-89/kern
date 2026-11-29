@@ -244,6 +244,7 @@ se-name	template/go.mod	SE
 se-name	template/se.toml	SE
 se-name	tools/release/main.go	SE
 se-name	tools/release/release_test.go	SE
+se-variable	.github/workflows/check.yml	SE_COMPONENT_KINDS
 se-variable	cli/cli.go	SE_GIT_DOOR
 se-variable	docs/layout.md	SE_GIT_DOOR
 se-variable	docs/release.md	SE_COMPONENT_KINDS
