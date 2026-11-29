@@ -29,6 +29,7 @@ named in the design's plan.
 | `components/files/` | the files component: the managed folders held in memory as names, reads and searches from the model, compare-and-swap writes, a watcher and a hash reconcile ([Files](#files), [its README](components/files/README.md)) | quackitect v4 `src/engine/indexwatch.go`, v5 `src/modules/files/watch.go` |
 | `components/lsp/` | the lsp component: the checker over the warm model, its findings a name in step with every managed file, and `lsp lint`, which the language server, `<name> lint` and the tests ask ([Language server](#language-server), [its README](components/lsp/README.md)) | quackitect v5 `lsp` I/O module |
 | `components/github/` | the GitHub component: the token, proxy and relay backends and the snapshot names ([its README](components/github/README.md)) | the design's step 7 |
+| `components/hooks/` | the hooks door: every posted hook event, a shell command's included, answered by the doors' rules (files, GitHub, git) with pass, refuse or hold, a shell command parsed once and refused on its one segment, behind one switch ([The hooks door](#the-hooks-door), [its README](components/hooks/README.md)) | quackitect v5 hooks door |
 | `components/session/` | the session record, off by default: one JSON line per host event, a file per session under `.se/.runtime/sessions/` ([its README](components/session/README.md)) | |
 | `contract/` | the contract suite: the built binary held to the bus's and the host's promises, and `cases.json` held against the Go fake, the Python fake and the real core with a Python component attached | |
 | `contract/fixture/` | tally, the suite's fixture and the sample Python component (`component.toml`, `__init__.py`), and the declarations of the two peers the real leg plays | |
@@ -111,8 +112,9 @@ bare run with `cli.Bare`, and the help renders them all.
   from it; the person blessed this on 24 Nov (kern's retro, finding 7).
 - **Guards.** An I/O component that declares `index.Guards` is asked after the event is heard:
   the first instance that refuses it answers the effect `deny` with its reason, and no bound
-  command runs. The [files component](components/files/README.md) is kern's one guard
-  ([Agent tools](#agent-tools)).
+  command runs. The [hooks door](#the-hooks-door) is the guard behind which every door's rules
+  answer; the [files component](components/files/README.md) guards on its own where no hooks door
+  runs ([Agent tools](#agent-tools)).
 - **Hooks a command answers.** The wiring's `[hooks]` binds a host's event to a command, such as
   `Stop = "work_tickets.py stop-check"`; the core refuses to start where no instance declares it.
   The core runs it with one argument, `--hook=` and the event's JSON, and answers the effect
@@ -413,6 +415,26 @@ core answers: with kern down every tool call passes, reads and searches included
 Copilot CLI's hooks reference (docs.github.com, copilot/reference/hooks-reference), VS Code's
 (code.visualstudio.com, docs/agents/reference/hooks-reference) and Claude Code's
 (code.claude.com, docs/en/hooks), each read 2026-11-22.
+
+## The hooks door
+
+The person's decision of 23 Nov: the shell is a door for agents too, behind the same bridgehead, so
+a door's rule holds wherever the agent reaches past the door's own tool. The
+[hooks door](components/hooks/README.md) (`components/hooks/`, an instance `component = "hooks"`)
+answers each posted hook event, through its request port `hook-answer` and as the core's guard:
+
+- **One parse:** `host.ParseEvent` reads the tool call and cuts a shell command into its segments
+  once (`host.ParseShell`); each door's rule (`host.Door`) reads that parse, and a chain is refused
+  on the one segment that breaks a rule, naming it.
+- **The doors:** files refuses a write to a managed file, GitHub a shell's `gh issue create` and
+  `gh issue comment` (naming `github issue-create` and `github issue-comment`), and git the
+  subcommands the application names in `git-owns`, naming its command.
+- **A target it cannot read passes:** a variable, a glob, a command substitution, a leading `~`.
+- **The switch:** `hooks switch --off all` turns every refusal off (god mode), `--off <door>` one
+  door's; every answer reports its state.
+- **Without it:** where the wiring runs no hooks door, the files component guards on its own, as
+  [Agent tools](#agent-tools) says; once a hooks door starts, it fronts the files component, whose
+  own guard then passes.
 
 ## Language server
 
