@@ -289,7 +289,7 @@ func TestTheReleaseRunsSEsSuiteAgainstTheCandidateBeforeItsTag(t *testing.T) {
 }
 
 // The release workflow proves the surface and the consumers before the tag:
-// its publish job needs the job that runs both.
+// its publish job needs the job that runs both, and its notes name the landing.
 func TestTheReleaseWorkflowRunsTheConsumerStepBeforeTheTag(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "release.yml"))
 	if err != nil {
@@ -300,6 +300,7 @@ func TestTheReleaseWorkflowRunsTheConsumerStepBeforeTheTag(t *testing.T) {
 		"needs: [build, template, proves]",
 		"go run ./tools/release api --dir .",
 		"go run ./tools/release consumers --dir . --se .se/ci/se --candidate \"$GITHUB_SHA\"",
+		"go run ./tools/release notes --dir . --landing \"$(git log -1 --format=%s \"$GITHUB_SHA\")\"",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("release.yml has no %q", want)
