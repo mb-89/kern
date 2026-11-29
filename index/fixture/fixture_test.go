@@ -109,3 +109,22 @@ func TestTheFakeCoreTakesANestedComponent(t *testing.T) {
 		}
 	}
 }
+
+func TestFilersTestIsAnsweredFromItsExpectations(t *testing.T) {
+	t.Parallel()
+	f, err := kerntest.Expecting(fixture.Filer, "filer.expect.toml")
+	must(t, err)
+	if text, err := f.Call("filer file", "owner", "repo", "a title"); err != nil || text != "filed owner/repo#1: https://github.com/owner/repo/issues/1" {
+		t.Fatalf("filer file answered %q, %v", text, err)
+	}
+	if text, err := f.Call("filer remark", "owner", "repo", "1"); err != nil || text != "commented on owner/repo#1: https://github.com/owner/repo/issues/1#issuecomment-1" {
+		t.Fatalf("filer remark answered %q, %v", text, err)
+	}
+	if _, err := f.Call("filer read", "owner", "repo", "1"); err == nil {
+		t.Fatal("a step was answered before the session answers it")
+	}
+	must(t, f.Given("the session answers the step"))
+	if text, err := f.Call("filer read", "owner", "repo", "1"); err != nil || text != "issue_read read: a title" {
+		t.Fatalf("filer read answered %q, %v", text, err)
+	}
+}

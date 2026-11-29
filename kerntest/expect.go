@@ -43,6 +43,7 @@ import (
 //	[[claim]]                    # a request it answers, with its verb
 //	name = "lines.append"
 //	verb = "append"
+//	writes = true                # optional: the verb writes to the outside thing, so the hot test never meets it
 type Expectations struct {
 	File   string
 	Expect []Expectation
@@ -84,6 +85,10 @@ type Expectation struct {
 // under the name.
 type Claim struct {
 	Name, Port, Verb string
+	// Writes is set where the verb writes to the I/O module's outside thing,
+	// such as an issue filed: its tests meet it against the fake service, and
+	// its hot test never does, so no hot run writes to the real one.
+	Writes bool
 }
 
 // String names the expectation as every message does: its place, its port or
@@ -103,7 +108,7 @@ func (e Expectation) String() string {
 
 var (
 	expectKeys = []string{"name", "port", "request", "given", "value", "ask", "answer", "refused", "match", "exact"}
-	claimKeys  = []string{"name", "port", "verb"}
+	claimKeys  = []string{"name", "port", "verb", "writes"}
 )
 
 var poolName = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`)
@@ -122,9 +127,10 @@ type expectFile struct {
 		Exact   []string `toml:"exact"`
 	} `toml:"expect"`
 	Claim []struct {
-		Name string `toml:"name"`
-		Port string `toml:"port"`
-		Verb string `toml:"verb"`
+		Name   string `toml:"name"`
+		Port   string `toml:"port"`
+		Verb   string `toml:"verb"`
+		Writes bool   `toml:"writes"`
 	} `toml:"claim"`
 }
 
@@ -160,7 +166,7 @@ func ParseExpectations(file string, data []byte) (Expectations, error) {
 				case kind == "expect" && !slices.Contains(expectKeys, k):
 					fail("expect %d: no key %s: an expectation holds name, port or request, given, value, ask, answer or refused, match and exact", i+1, k)
 				case kind == "claim" && !slices.Contains(claimKeys, k):
-					fail("claim %d: no key %s: a claim holds name, and port or verb", i+1, k)
+					fail("claim %d: no key %s: a claim holds name, port or verb, and writes", i+1, k)
 				}
 			}
 		}
@@ -227,8 +233,11 @@ func ParseExpectations(file string, data []byte) (Expectations, error) {
 		seen[k] = e.N
 	}
 	for i, d := range doc.Claim {
-		c := Claim{Name: d.Name, Port: d.Port, Verb: d.Verb}
+		c := Claim{Name: d.Name, Port: d.Port, Verb: d.Verb, Writes: d.Writes}
 		where := fmt.Sprintf("claim %d", i+1)
+		if c.Writes && c.Verb == "" {
+			fail("%s: writes marks a verb that writes to the outside thing; a name written on a port writes nothing there", where)
+		}
 		if !poolName.MatchString(c.Name) {
 			fail("%s: name %q is no name: lowercase words of letters, digits and dashes, joined by dots", where, c.Name)
 		}

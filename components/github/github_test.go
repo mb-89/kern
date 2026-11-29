@@ -72,12 +72,6 @@ func (c *clock) move(d time.Duration) {
 	c.waits = kept
 }
 
-// nowClock is the hot test's clock: its time from now, its waits the wall clock's.
-type nowClock func() time.Time
-
-func (n nowClock) Now() time.Time                       { return n() }
-func (nowClock) After(d time.Duration) <-chan time.Time { return host.Wall{}.After(d) }
-
 // steps answers each step that stands at the outbox name, as the index
 // commits it: the subscription is taken before the case asks, so no step
 // is missed, and the step that already stands comes first.

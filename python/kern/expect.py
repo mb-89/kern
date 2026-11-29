@@ -20,6 +20,8 @@ the other side (docs/tests.md "Expectations")::
     [[claim]]
     name = "numbers"
     port = "numbers"             # the output it writes the name on, or verb = "<verb>"
+                                 # writes = true marks a verb that writes to the outside thing,
+                                 # which its hot test never meets
 
 ``kerntest/testdata/expect-cases.json`` holds both readers to the same refusals and matches.
 """
@@ -39,7 +41,7 @@ from .declaration import CONFIG_PREFIX, Declaration, fits, kind
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$")
 _EXPECT_KEYS = ("name", "port", "request", "given", "value", "ask", "answer", "refused", "match", "exact")
-_CLAIM_KEYS = ("name", "port", "verb")
+_CLAIM_KEYS = ("name", "port", "verb", "writes")
 _ROOTS = ("value", "ask", "answer")
 
 
@@ -86,6 +88,8 @@ class Claim:
     name: str
     port: str = ""
     verb: str = ""
+    # writes marks a verb that writes to the I/O module's outside thing: its hot test never meets it.
+    writes: bool = False
 
 
 @dataclass
@@ -191,8 +195,11 @@ def parse(file: str, data: bytes) -> Expectations:
         where = f"claim {i}"
         for k in t:
             if k not in _CLAIM_KEYS:
-                errs.append(f"{where}: no key {k}: a claim holds name, and port or verb")
-        c = Claim(t.get("name", ""), t.get("port", ""), t.get("verb", ""))
+                errs.append(f"{where}: no key {k}: a claim holds name, port or verb, and writes")
+        c = Claim(t.get("name", ""), t.get("port", ""), t.get("verb", ""), t.get("writes", False) is True)
+        if c.writes and not c.verb:
+            errs.append(f"{where}: writes marks a verb that writes to the outside thing; a name written on a port "
+                        "writes nothing there")
         if not _NAME.match(c.name):
             errs.append(f"{where}: name {json.dumps(c.name)} is no name: lowercase words of letters, digits and "
                         "dashes, joined by dots")

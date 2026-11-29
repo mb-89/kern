@@ -737,6 +737,13 @@ type askerKey struct{}
 
 type asker func(port string, v any) (any, error)
 
+// Asking answers ctx, through which a verb served with it asks its
+// component's request ports (RequestPort.Within) by ask, as the index
+// answers them by the wiring: a fake core serves an I/O component's verb so.
+func Asking(ctx context.Context, ask func(port string, v any) (any, error)) context.Context {
+	return context.WithValue(ctx, askerKey{}, asker(ask))
+}
+
 // Answer reads the answer to a request on the port, as a continuation is handed it.
 func (r *RequestPort[Req, Ans]) Answer(a any) Ans {
 	v, _ := a.(Ans)

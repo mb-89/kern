@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"kern/v4/components/github"
+	"kern/v4/components/github/githubtest"
 	"kern/v4/git"
 	"kern/v4/home"
 	"kern/v4/index"
@@ -31,30 +32,9 @@ import (
 var root = filepath.Join("..", "..")
 
 // module is the component as it reaches api with tok, the given "issue 1
-// is read" reading issue 1 of owner/repo there.
+// is read" reading issue 1 of owner/repo there (githubtest.Reaching).
 func module(api string, tok func() (string, error), owner, repo string, now func() time.Time) kerntest.Module {
-	return kerntest.Module{Component: github.Component.Component, File: "expect.toml",
-		Fresh: func() *index.Component {
-			return github.New(github.Options{Proxy: noProxy, Clock: nowClock(now), Token: tok, Cloud: notCloud}).Component
-		},
-		Start: func(f *kerntest.Fake) error {
-			for k, v := range map[string]string{"backend": github.Token, "api": api, "refresh": "0s"} {
-				if err := f.Config(k, v); err != nil {
-					return err
-				}
-			}
-			return f.Start("github")
-		},
-		Given: map[string]kerntest.Setup{
-			"issue 1 is read": func(f *kerntest.Fake) error {
-				_, err := f.BeginServe("issue", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
-				return err
-			},
-			"the comments of issue 1 are read": func(f *kerntest.Fake) error {
-				_, err := f.BeginServe("comment-list", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
-				return err
-			},
-		}}
+	return githubtest.Reaching(api, tok, owner, repo, now)
 }
 
 // hotOf is the component's hot test reaching api with tok: the readers'
@@ -135,8 +115,10 @@ func pool(t *testing.T) kerntest.Pool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p["github.issue"]) == 0 || len(p["github.issues"]) == 0 {
-		t.Fatalf("no reader under %s expects github.issue and github.issues", root)
+	for _, name := range []string{"github.issue", "github.issues", "github.issue-create", "github.issue-comment", "github.step"} {
+		if len(p[name]) == 0 {
+			t.Fatalf("no reader under %s expects %s", root, name)
+		}
 	}
 	return p
 }
@@ -170,8 +152,9 @@ func TestHot(t *testing.T) {
 
 // The normal suite's leg: the component meets the readers' pooled
 // expectations against the fake REST server, which holds the readers'
-// placeholder repository owner/repo, and a wiring that loads it and the
-// watcher is complete. Through the hot test's asks and answers it meets them
+// placeholder repository owner/repo, its write verbs among them, and a
+// wiring that loads it and the watcher is complete. The hot run meets no
+// write. Through the hot test's asks and answers it meets them
 // for another home, Alice/Demo, and no recording names that home.
 func TestTheComponentMeetsThePooledExpectationsAgainstItsFake(t *testing.T) {
 	t.Parallel()
@@ -180,12 +163,20 @@ func TestTheComponentMeetsThePooledExpectationsAgainstItsFake(t *testing.T) {
 	for _, home := range []string{"owner/repo", "alice/demo"} {
 		f.bodies["/repos/"+home+"/issues/1"] = `{"number": 1, "title": "The first", "state": "closed", "html_url": "https://github.com/` + home + `/issues/1", "user": {"login": "alice"}}`
 		f.bodies["/repos/"+home+"/issues/1/comments?page=1&per_page=100"] = `[{"id": 41, "user": {"login": "alice"}, "body": "The first word", "updated_at": "2026-11-13T08:00:00Z"}]`
+		f.created["/repos/"+home+"/issues"] = `{"number": 1, "html_url": "https://github.com/` + home + `/issues/1"}`
+		f.created["/repos/"+home+"/issues/1/comments"] = `{"id": 1, "html_url": "https://github.com/` + home + `/issues/1#issuecomment-1"}`
 	}
 	f.mu.Unlock()
 	now := func() time.Time { return nine }
 	p := pool(t)
 	if err := module(srv.URL, token(""), "owner", "repo", now).Meet(p); err != nil {
 		t.Fatal(err)
+	}
+	f.mu.Lock()
+	met := append([]string{}, f.posted...)
+	f.mu.Unlock()
+	if len(met) != 2 {
+		t.Fatalf("meeting the pool filed and commented %d times, want once each: %q", len(met), met)
 	}
 	w, err := index.ParseWiring([]byte(`
 [instances.github]
@@ -197,6 +188,9 @@ component = "watcher"
 [instances.replies]
 component = "replies"
 
+[instances.filer]
+component = "filer"
+
 [wires]
 "github.second" = "built-in"
 "github.issues" = "github/issues/<key>"
@@ -205,18 +199,26 @@ component = "replies"
 "watcher.issue" = "github.issue"
 "replies.threads" = "github/comments/<key>"
 "replies.thread" = "github.comment-list"
+"filer.file" = "github.issue-create"
+"filer.remark" = "github.issue-comment"
+"filer.run" = "github.step"
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
 	watcher := kerntest.Module{Component: fixture.Watcher, File: filepath.Join(root, "index", "fixture", "watcher.expect.toml")}
 	replies := kerntest.Module{Component: fixture.Replies, File: filepath.Join(root, "index", "fixture", "replies.expect.toml")}
-	if err := kerntest.Check(w, watcher, replies); err == nil || !strings.Contains(err.Error(), `unclaimed: name "github.issue"`) || !strings.Contains(err.Error(), `unclaimed: name "github.comment-list"`) {
+	filer := kerntest.Module{Component: fixture.Filer, File: filepath.Join(root, "index", "fixture", "filer.expect.toml")}
+	if err := kerntest.Check(w, watcher, replies, filer); err == nil || !strings.Contains(err.Error(), `unclaimed: name "github.issue"`) || !strings.Contains(err.Error(), `unclaimed: name "github.comment-list"`) {
 		t.Fatalf("a wiring whose readers' names no one claims is complete: %v", err)
 	}
-	if err := kerntest.Check(w, watcher, replies, module(srv.URL, token(""), "owner", "repo", now)); err != nil {
-		t.Fatalf("a wiring that loads the component, the watcher and replies: %v", err)
+	if err := kerntest.Check(w, watcher, replies, filer, module(srv.URL, token(""), "owner", "repo", now)); err != nil {
+		t.Fatalf("a wiring that loads the component, the watcher, replies and the filer: %v", err)
 	}
+
+	f.mu.Lock()
+	posted := append([]string{}, f.posted...)
+	f.mu.Unlock()
 
 	recs, err := hotOf(srv.URL, token(""), "Alice", "Demo", now).Meet(p)
 	if err != nil {
@@ -225,6 +227,14 @@ component = "replies"
 	byName := map[string]kerntest.Recording{}
 	for _, r := range recs {
 		byName[r.Name] = r
+	}
+	f.mu.Lock()
+	hot := f.posted[len(posted):]
+	f.mu.Unlock()
+	for _, name := range []string{"github.issue-create", "github.issue-comment", "github.step"} {
+		if _, ok := byName[name]; ok || len(hot) > 0 {
+			t.Fatalf("the hot run met the write %s: posted %q", name, hot)
+		}
 	}
 	got, _ := json.Marshal(byName["github.issue"].Answer)
 	if want := `{"data":{"state":"closed","title":"The first"},"number":1,"read":"2026-11-13T09:00:00Z","repo":"owner/repo"}`; string(got) != want {

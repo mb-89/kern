@@ -59,6 +59,11 @@ type Module struct {
 	// config set and the component started (Fake.Start), against its fake
 	// service in its tests and the real one in its hot test.
 	Start Setup
+	// Starts, where it holds an expectation's given, sets the fresh fake
+	// up and starts it in place of Start, before the given's own setup, if
+	// any: for a given that needs the module reached another way, such as
+	// the GitHub component on its relay, which starts once.
+	Starts map[string]Setup
 	// Fresh, where set, makes the component each expectation is met by,
 	// one of its own each time: for a component whose state lives in it,
 	// such as an I/O module that starts once. Component is its declaration.
@@ -134,18 +139,24 @@ func (m Module) answer(cl Claim, e Expectation, r reach) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m.Start != nil {
-		if err := m.Start(f); err != nil {
+	start, starts := m.Starts[e.Given]
+	if !starts || e.Given == "" {
+		start = m.Start
+	}
+	if start != nil {
+		if err := start(f); err != nil {
 			return nil, fmt.Errorf("starting it: %w", err)
 		}
 	}
 	if e.Given != "" {
 		setup, ok := m.Given[e.Given]
-		if !ok {
+		switch {
+		case !ok && !starts:
 			return nil, fmt.Errorf("it sets up no given %q", e.Given)
-		}
-		if err := setup(f); err != nil {
-			return nil, fmt.Errorf("setting up given %q: %w", e.Given, err)
+		case ok:
+			if err := setup(f); err != nil {
+				return nil, fmt.Errorf("setting up given %q: %w", e.Given, err)
+			}
 		}
 	}
 	seen := func(v any) (any, error) {

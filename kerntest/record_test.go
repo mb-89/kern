@@ -398,3 +398,31 @@ func TestRecordingsReadAsTheSharedCasesSay(t *testing.T) {
 		})
 	}
 }
+
+// A claim that writes is met by the normal suite and never by a hot run: the
+// lines service's append writes to the world, so the hot run appends nothing,
+// records nothing of lines.append and fails on none of its expectations,
+// while Meet still holds the module to each of them.
+func TestAHotRunSkipsTheClaimsThatWrite(t *testing.T) {
+	t.Parallel()
+	path := writeFile(t, "reader.expect.toml", readerExpects)
+	pool, err := kerntest.ReadPool(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, kept := world(t)
+	m.File = writeFile(t, "lines.expect.toml", linesClaims+"writes = true\n")
+	recs, err := kerntest.Hot{Name: "lines", Module: m, Now: at(recorded)}.Meet(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 0 || len(*kept) != 4 {
+		t.Fatalf("the hot run met a claim that writes: recorded %v, the world holds %v", recs, *kept)
+	}
+	if err := m.Meet(pool); err != nil {
+		t.Fatalf("the normal suite no longer meets a claim that writes: %v", err)
+	}
+	if len(*kept) == 4 {
+		t.Fatalf("the normal suite met no expectation of the claim that writes")
+	}
+}

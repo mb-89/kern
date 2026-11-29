@@ -255,11 +255,12 @@ README "Forbid lists"): the command `gh`, the host `api.github.com`, and the imp
 `expect.toml` claims the families `github.issues`, `github.pulls`, `github.checks`,
 `github.issue-lists` and `github.pull-lists`, which an application's derivations read whole, the
 name `github.comments`, and the read verbs' requests, `github.issue`, `github.pull`,
-`github.check-runs`, `github.comment-list`, `github.issue-list`, `github.pull-list` and `github.open-list`; `step`,
-which only the relay runs, and the write verbs `issue-create` and `issue-comment`, whose hot test
-would write to GitHub, are claimed by none. `hot_test.go` meets every expectation the
-checkout's readers pool under them, against the fake REST server in the normal suite and against
-GitHub itself in its hot test (kern's docs/tests.md "Hot tests"):
+`github.check-runs`, `github.comment-list`, `github.issue-list`, `github.pull-list` and `github.open-list`,
+and the verbs that write, `github.step`, `github.issue-create` and `github.issue-comment`, marked
+`writes = true`. `hot_test.go` meets every expectation the checkout's readers pool under them,
+against the fake REST server in the normal suite and against GitHub itself in its hot test (kern's
+docs/tests.md "Hot tests"), which skips the verbs that write, so no hot run files or comments on
+anything:
 
 ```sh
 KERN_HOT=1 go test -count=1 -run '^TestHot$' ./components/github/
@@ -269,7 +270,19 @@ It reads the checkout's home from its origin and the token the component finds
 (`KERN_HOT_GITHUB_API` names another API). A reader's ask names the owner `owner` and the
 repository `repo`, which the hot test asks as the home's; every answer is written back with the
 home as `owner/repo` and `owner.repo`, so no recording names it. The given `issue 1 is read` reads
-the home's issue 1.
+the home's issue 1. The normal suite meets a write's expectation with the application's template
+component faked to accept every filled template (its `template`, `title` and `document` as they
+stand), and the given `the session answers the step` starts the component on the relay and answers
+each step it stands in its outbox as the session's tool would (`kerntest.Module.Starts`,
+`Fake.OnWrite`, `Fake.Hear`).
+
+`githubtest` exports this module to applications: `githubtest.Module(t)` is the component's
+`kerntest.Module` reaching a fake REST server of its own, which holds the placeholder repository
+`owner/repo` (its issue 1 and its comment) and takes the issue and the comment a write files.
+An application meets its readers of the component's names against it, `githubtest.Module(t).Meet(pool)`,
+and loads it in its wiring's check (`kerntest.Check`, `kerntest.CheckShared`), so it never fakes the
+component; `githubtest.NewServer(t)` names what the server took (`Posted`), and
+`githubtest.Reaching(api, ...)` is the module reaching another API, the hot test's GitHub.
 
 ## Tests
 

@@ -1,0 +1,30 @@
+# What the filer's tests expect of the writes it relies on (docs/tests.md "Expectations"). No line
+# names the component that answers them: an I/O module claims them, and since each writes to the
+# outside thing, its tests meet them against its fake service and its hot test never does
+# (docs/tests.md "Hot tests"). owner and repo are placeholders.
+
+# Filing an issue from a filled template answers the issue filed and its link.
+[[expect]]
+name = "github.issue-create"
+request = "file"
+ask = { owner = "owner", repo = "repo", filled = { template = "report", title = "a title", document = "a document" } }
+answer = { repo = "owner/repo", number = 1, url = "https://github.com/owner/repo/issues/1" }
+exact = ["ask", "answer.repo"]
+
+# Commenting on issue 1 from a filled template answers the issue and the comment's link.
+[[expect]]
+name = "github.issue-comment"
+request = "remark"
+ask = { owner = "owner", repo = "repo", number = 1, filled = { template = "note", document = "a comment" } }
+answer = { repo = "owner/repo", number = 1, url = "https://github.com/owner/repo/issues/1#issuecomment-1" }
+exact = ["ask", "answer.repo", "answer.number"]
+
+# Once the session answers the step, a tool call of issue_read answers the tool, its input and the
+# issue the tool read.
+[[expect]]
+name = "github.step"
+request = "run"
+given = "the session answers the step"
+ask = { tool = "issue_read", input = { method = "get", owner = "owner", repo = "repo", issue_number = 1 }, note = "read the issue" }
+answer = { tool = "issue_read", input = { method = "get", owner = "owner", repo = "repo", issue_number = 1 }, read = "2026-11-22T09:00:00Z", data = { number = 1, title = "a title" } }
+exact = ["ask", "answer.tool"]
