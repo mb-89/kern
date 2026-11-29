@@ -14,34 +14,64 @@ import (
 // runtime, the work tickets and the overlay wiring live there.
 const own = ".se"
 
-// guard is the lean routing of the agent's tools (README.md "Agent tools"): a
-// host's PreToolUse that writes a managed file is refused, naming the
-// module's tools; a Grep or a Glob over a managed folder is answered from the
-// model (answerSearch); every other call passes.
+// guard is the lean routing of the agent's tools (README.md "Agent tools")
+// where no hooks door fronts the module: the module's rule (Rule) answers the
+// host's event as the deny's reason. Once a hooks door fronts it (Front), the
+// guard passes, and the hooks door asks the rule itself.
 func (f *Files) guard(_, event string, payload []byte) string {
-	if event != host.PreToolUse && event != host.PreToolUseCamel {
+	f.mu.Lock()
+	fronted := f.fronted
+	f.mu.Unlock()
+	if fronted {
 		return ""
 	}
-	call := host.ParseToolCall(payload)
-	if call.Name == "" {
-		return ""
+	return f.Rule(host.ParseEvent(event, payload, f.root)).Text
+}
+
+// DoorName is the module's name as a door of the hooks door (host.Door).
+func (f *Files) DoorName() string { return Name }
+
+// Front hands the module's refusals to the hooks door (host.Fronted): its own
+// guard passes from now on.
+func (f *Files) Front() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fronted = true
+}
+
+// Rule is the module's rule over a host's event (host.Door): a PreToolUse
+// that writes a managed file is refused, naming the module's tools, a shell
+// command on the one segment that writes one; a Grep or a Glob over a managed
+// folder is answered from the model (answerSearch); every other call passes.
+func (f *Files) Rule(ev *host.Event) host.Refusal {
+	if !ev.PreTool() || ev.Call.Name == "" {
+		return host.Refusal{}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.instance == "" {
-		return ""
+		return host.Refusal{}
 	}
-	if refused := f.refusedWrites(call); len(refused) > 0 {
-		return f.writeRemedy(call, refused)
+	if ev.Call.Tool == "Bash" {
+		return host.RefuseSegments(ev, func(seg host.ShellSegment) string {
+			if refused := f.refusedWrites(seg.Writes); len(refused) > 0 {
+				return f.writeRemedy(ev.Call, refused)
+			}
+			return ""
+		})
 	}
-	return f.answerSearch(call)
+	if refused := f.refusedWrites(ev.Call.Writes(f.root)); len(refused) > 0 {
+		return host.Whole(f.writeRemedy(ev.Call, refused))
+	}
+	return host.Whole(f.answerSearch(ev.Call))
 }
 
-// refusedWrites answers the managed files and folders the call writes,
-// relative to the root and sorted. The caller holds the lock.
-func (f *Files) refusedWrites(call host.ToolCall) []string {
+// refusedWrites answers the managed files and folders among the written
+// paths, each absolute, relative to the root and sorted. The caller holds the
+// lock.
+func (f *Files) refusedWrites(writes []string) []string {
 	seen := map[string]bool{}
-	for _, abs := range call.Writes(f.root) {
+	for _, abs := range writes {
 		rel, ok := f.relOfAny(abs)
 		if !ok || rel == own || strings.HasPrefix(rel, own+"/") {
 			continue
