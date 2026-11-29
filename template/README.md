@@ -32,6 +32,7 @@ delete `app` (or `app.exe`) and run RUNME again.
 | `AGENTS.md` | the agent guide |
 | `RUNME.sh`, `RUNME.ps1` | the generic installer every tool has, the same as SE's: installs what `RUNME.conf` declares, then runs the tool; generated files, which SE's `se_workflows.py write` writes with the marker that names SE's file and its commit |
 | `RUNME.conf` | this application's declaration: what it needs, how each is installed, and its run command |
+| `.gitattributes` | every checkout, Windows included, writes tracked text files with LF; `*.sh` and `RUNME.conf` with LF by name |
 
 ## The pin
 
