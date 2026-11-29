@@ -18,7 +18,7 @@ import (
 	"kern/waiting"
 )
 
-// The long step's limit, shortened (README.md "Tests"): replyDefault replaces
+// The long step's limit, shortened (docs/tests.md "Tests"): replyDefault replaces
 // NATS's own expiry of a reply permission that names none, two minutes, the
 // one limit on the path a step that beats still runs into, and the fixture's
 // local phase, gap seconds, is just longer.

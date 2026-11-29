@@ -7,7 +7,7 @@
 // answers initialize and tools/list at once, from the catalog it reads without
 // the core (host.Catalog), and starts the core detached, or attaches to the one
 // that runs, in the background. It holds a session lease for as long as the
-// connection lives and returns it on EOF (kern/README.md "The MCP door").
+// connection lives and returns it on EOF (kern/docs/mcp.md "The MCP door").
 package mcp
 
 import (

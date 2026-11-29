@@ -1,4 +1,4 @@
-# What the lsp component's tests rely on (README.md "Expectations"): the files module's model of
+# What the lsp component's tests rely on (docs/tests.md "Expectations"): the files module's model of
 # the managed folders and the folders themselves. The files component claims both, and its test
 # meets them against a temporary folder that holds these files.
 

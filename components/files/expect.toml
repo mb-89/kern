@@ -1,4 +1,4 @@
-# What the files component claims (README.md "Expectations"): the names it writes and the requests
+# What the files component claims (docs/tests.md "Expectations"): the names it writes and the requests
 # it answers. No reader in kern expects of it yet; its tests meet every expectation pooled under
 # these names against the real disk, a temporary folder, which is its outside thing.
 

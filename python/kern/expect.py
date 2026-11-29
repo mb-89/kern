@@ -2,7 +2,7 @@
 
 It holds what the component's tests expect of each name it reads and each request it sends, and the names
 and requests it claims, whose pooled expectations its own tests meet; no line of it names the component on
-the other side (README.md "Expectations")::
+the other side (docs/tests.md "Expectations")::
 
     [[expect]]                   # a value it reads
     name = "numbers"             # the name it pools under

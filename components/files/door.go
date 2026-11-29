@@ -14,7 +14,7 @@ import (
 // The commands' request ports, bound to the module's own verbs where the
 // wiring binds them to nothing (index.RequestPort.Self), so the MCP door
 // serves them: an agent reads and writes a managed file through them, as
-// the refusal of a native write names (README.md "Agent tools").
+// the refusal of a native write names (docs/mcp.md "Agent tools").
 var (
 	readPort   = index.Request[Ref, File]("read-file", "Reads a managed file through the verb read.").Self("read")
 	writePort  = index.Request[Change, File]("write-file", "Writes a managed file through the verb write.").Self("write")

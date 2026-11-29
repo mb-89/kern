@@ -13,7 +13,7 @@ import (
 )
 
 // RecordingAge is the age past which a reader's fake says a recording is
-// stale (README.md "Hot tests"): the hot test that wrote it has not run
+// stale (docs/tests.md "Hot tests"): the hot test that wrote it has not run
 // again against the real service since.
 const RecordingAge = 30 * 24 * time.Hour
 
@@ -208,7 +208,7 @@ func days(d time.Duration) string {
 	return fmt.Sprintf("%d days", int(d/(24*time.Hour)))
 }
 
-// Hot is an I/O module's hot test (README.md "Hot tests"): the module as it
+// Hot is an I/O module's hot test (docs/tests.md "Hot tests"): the module as it
 // reaches the real service, met against every pooled expectation on the
 // names it claims, each answer recorded beside the expectation it met.
 type Hot struct {
@@ -253,7 +253,7 @@ func (h Hot) Meet(pool Pool) ([]Recording, error) {
 			got, err := h.Module.answer(cl, e, r)
 			switch {
 			case err != nil && e.New:
-				// Pending (README.md "Pending expectations"): it fails no hot
+				// Pending (docs/tests.md "Pending expectations"): it fails no hot
 				// run and is recorded once the module meets it.
 				errs = append(errs, report(Pending{Expectation: e, Claimer: h.Module.Component.Name(), Why: err}))
 				continue

@@ -7,7 +7,7 @@ so nothing reads the record over the bus and no tool prints it.
 
 It writes its files directly, past the files module, and so declares the folder it writes,
 `index.Writes(".se/.runtime/sessions")`: the files module's forbid list passes its writes there
-until a wiring manages that folder (kern's README "Forbid lists").
+until a wiring manages that folder (kern's docs/tests.md "Forbid lists").
 
 ## The switch
 

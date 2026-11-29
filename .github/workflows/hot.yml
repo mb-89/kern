@@ -1,4 +1,4 @@
-# kern's hot tests (README.md "Hot tests"): each I/O module met against its real service, on every
+# kern's hot tests (docs/tests.md "Hot tests"): each I/O module met against its real service, on every
 # pull request and push to main that touches an I/O module, and nightly. They run first, then the
 # readers' tests, the complete Go suite, read the recordings they wrote. This is no required check: a
 # failure blocks no unrelated work, and opens an issue, or comments on the one still open.

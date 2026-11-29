@@ -1,6 +1,6 @@
 // Command release builds kern's release from release.toml: the bare binary
 // for linux, darwin and windows on amd64 and arm64, each archived, and a
-// SHA256SUMS file over the archives (kern/README.md "Release").
+// SHA256SUMS file over the archives (kern/docs/release.md "Release").
 //
 //	go run ./tools/release plan  [--repository OWNER/NAME]   print version=, tag=, repository= and download=
 //	go run ./tools/release build --out DIR                   build the six archives and SHA256SUMS into DIR
@@ -55,7 +55,7 @@ const Settings = "release.toml"
 
 // DefaultBinary and DefaultPackage are the bare core's name and its package;
 // an application that builds its own binary (core plus its Go components) names
-// its own with `binary` and `package` in its release.toml (kern/README.md
+// its own with `binary` and `package` in its release.toml (kern/docs/release.md
 // "Release", SE's docs/go-core.md "How the binary arrives").
 const (
 	DefaultBinary  = "kern"

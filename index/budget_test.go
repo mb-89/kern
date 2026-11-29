@@ -12,7 +12,7 @@ import (
 )
 
 // CheckBudget is the catalog check's budget at start, for bigCatalog's 200
-// instances: about ten times its slowest measured run, 1.74 ms (kern's README,
+// instances: about ten times its slowest measured run, 1.74 ms (kern's docs/host.md,
 // "The catalog check's budget").
 const CheckBudget = 20 * time.Millisecond
 

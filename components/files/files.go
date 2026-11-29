@@ -63,7 +63,7 @@ const seedBatch = 8 << 20
 // are forbidden on the folders its config folders names (index.Forbidden.On):
 // another component may make them where it declares the folders it writes
 // (index.Writes) and none is a managed one, as `kern forbids` checks against
-// the checkout's wiring (README.md "Forbid lists").
+// the checkout's wiring (docs/tests.md "Forbid lists").
 var Forbids = []string{
 	"os.WriteFile", "os.Create", "os.CreateTemp", "os.OpenFile", "os.Rename", "os.Remove", "os.RemoveAll",
 	"os.Mkdir", "os.MkdirAll", "os.Truncate", "os.Chmod", "os.Symlink", "os.Link",

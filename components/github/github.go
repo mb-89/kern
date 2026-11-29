@@ -290,7 +290,7 @@ func New(o Options) *GitHub {
 // Forbidden is the GitHub component's forbid list (index.Forbids): the gh
 // command, the REST API's host and the Go clients of GitHub, which only its
 // own code may use. Any other component reads GitHub through its names and
-// verbs (README.md "Forbid lists").
+// verbs (docs/tests.md "Forbid lists").
 var Forbidden = index.Forbidden{
 	Commands: []string{"gh"},
 	Hosts:    []string{"api.github.com"},

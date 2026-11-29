@@ -1,11 +1,11 @@
 """The pool of expectations, keyed by name, and the components that claim and meet them, as ``kerntest``'s
-``Pool``, ``Module.Meet`` and ``Check`` are in Go (README.md "Expectations").
+``Pool``, ``Module.Meet`` and ``Check`` are in Go (docs/tests.md "Expectations").
 
     pool = read_pool(TALLY / "expect.toml")
     Module(counter, COUNTER / "expect.toml", given={"numbers stand": lambda f: f.config(upto=3)}).meet(pool)
     check(tomllib.loads(wiring), reader, writer)   # each expectation claimed and met by one loaded component
 
-A new expectation is pending until its claimer first meets it, as in Go (README.md "Pending expectations"):
+A new expectation is pending until its claimer first meets it, as in Go (docs/tests.md "Pending expectations"):
 new where the reader's file at the base, the git revision ``KERN_EXPECT_BASE`` names, holds none with its
 terms; pending where new and unmet now. ``meet`` answers the pending ones without failing; ``check`` refuses
 them, naming the claimer.

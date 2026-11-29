@@ -14,7 +14,7 @@ import (
 // runtime, the work tickets and the overlay wiring live there.
 const own = ".se"
 
-// guard is the lean routing of the agent's tools (README.md "Agent tools"): a
+// guard is the lean routing of the agent's tools (docs/mcp.md "Agent tools"): a
 // host's PreToolUse that writes a managed file is refused, naming the
 // module's tools; a Grep or a Glob over a managed folder is answered from the
 // model (answerSearch); every other call passes.

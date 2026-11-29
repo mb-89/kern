@@ -1,4 +1,4 @@
-# What tally's tests expect of the numbers it reads (README.md "Expectations"). No line names the
+# What tally's tests expect of the numbers it reads (docs/tests.md "Expectations"). No line names the
 # component that writes them: counter claims them here, in counter.expect.toml.
 
 # With nothing given, no numbers stand, and tally sums none.

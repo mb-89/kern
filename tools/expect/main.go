@@ -1,4 +1,4 @@
-// Command expect lists the pending expectations per claimer (kern/README.md
+// Command expect lists the pending expectations per claimer (kern/docs/tests.md
 // "Pending expectations"), so an integrator turns them into requests for the
 // module that must meet them.
 //

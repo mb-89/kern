@@ -1,5 +1,5 @@
 """kern.record, a hot test's recordings beside an expectation file, read as kern's Go fake reads them:
-kerntest/testdata/record-cases.json holds both to the same refusals and stale lines (README.md "Hot tests")."""
+kerntest/testdata/record-cases.json holds both to the same refusals and stale lines (docs/tests.md "Hot tests")."""
 
 from __future__ import annotations
 

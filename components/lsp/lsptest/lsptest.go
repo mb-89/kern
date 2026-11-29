@@ -2,7 +2,7 @@
 // checkout's files and lsp instances, as its wiring places them, on an index
 // of their own, and calls `lsp lint`, so a test finds what the language
 // server shows and `<name> lint` prints. An application's test holds its
-// managed files to the checker with it (README.md "Language server").
+// managed files to the checker with it (docs/language-server.md "Language server").
 package lsptest
 
 import (

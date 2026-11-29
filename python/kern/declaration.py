@@ -123,7 +123,7 @@ class Declaration:
     commands: dict[str, CommandDecl] = field(default_factory=dict)
     requests: dict[str, RequestDecl] = field(default_factory=dict)
     verbs: dict[str, RequestDecl] = field(default_factory=dict)
-    # an I/O component's forbid list, by kind: calls, imports, commands, hosts (README.md "Forbid lists")
+    # an I/O component's forbid list, by kind: calls, imports, commands, hosts (docs/tests.md "Forbid lists")
     forbids: dict[str, list[str]] = field(default_factory=dict)
     # where set, the config key naming the folders the forbid list's entries are forbidden on
     forbids_on: str = ""

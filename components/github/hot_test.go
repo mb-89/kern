@@ -19,7 +19,7 @@ import (
 	"kern/kerntest"
 )
 
-// The GitHub component's hot test (README.md "Hot tests"): every expectation
+// The GitHub component's hot test (docs/tests.md "Hot tests"): every expectation
 // the checkout's readers pool under the names it claims (expect.toml), met
 // against GitHub itself and recorded beside the expectation it met. Its run:
 //

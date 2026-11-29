@@ -13,7 +13,7 @@ import (
 	"kern/kerntest"
 )
 
-// The worked example of README.md "Expectations": each reader's test is
+// The worked example of docs/tests.md "Expectations": each reader's test is
 // answered from its own expectation file, each writer's test meets what the
 // pool holds under the names it claims, and a wiring that loads them is
 // complete.
@@ -157,7 +157,7 @@ component = "ledger"
 }
 
 // The watcher's test is answered from the GitHub hot test's recordings
-// beside its file (watcher.expect.recorded.json, README.md "Hot tests"):
+// beside its file (watcher.expect.recorded.json, docs/tests.md "Hot tests"):
 // the real title and state of the issue read, not the ones its file states.
 func TestWatchersTestIsAnsweredFromTheHotTestsRecordings(t *testing.T) {
 	t.Parallel()

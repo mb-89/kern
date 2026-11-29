@@ -1,10 +1,10 @@
 // Package offline cuts a test binary off the network, so kern's suite runs
-// with the network cut (README.md "Tests"). Every package of kern with tests
+// with the network cut (docs/tests.md "Tests"). Every package of kern with tests
 // imports it in a test file for its effect alone, and
 // kerntest/offline_test.go refuses one that does not.
 //
 // At init, in a test binary (testing.Testing) and outside a hot test's run
-// (KERN_HOT, README.md "Hot tests"), it:
+// (KERN_HOT, docs/tests.md "Hot tests"), it:
 //
 //   - drops the environment's tokens and the cloud session's mark (GH_TOKEN,
 //     GITHUB_TOKEN, CLAUDE_CODE_REMOTE), so no code under test and no process
@@ -42,7 +42,7 @@ const Loopback = "localhost,127.0.0.1,::1"
 var Refusal = errors.New("kern's tests run with the network cut (package offline): no host name outside the hosts file resolves")
 
 // Hot is the variable that runs a hot test against the real service, and
-// leaves the network whole (README.md "Hot tests").
+// leaves the network whole (docs/tests.md "Hot tests").
 const Hot = "KERN_HOT"
 
 // dropped are the variables a cut binary unsets.

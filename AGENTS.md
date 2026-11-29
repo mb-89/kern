@@ -17,12 +17,12 @@ uv run --no-project --python ">=3.11" python <se>/scripts/work_tickets.py suite 
   `[tests.beside.template]` (the bare application's tests) and `[tests.beside.release-guard]`.
 - The focused tests are the packages a change touches, `go test ./<package>/`, and `uv run pytest
   -q` for a change under `python/`; the complete suite is `work_tickets.py suite`.
-- No test waits on the wall clock: a time limit under test is shortened or faked (README.md
+- No test waits on the wall clock: a time limit under test is shortened or faked (docs/tests.md
   "Tests"), never waited out.
 - The suite runs with the network cut: each package with tests holds an `offline_test.go` that
-  imports `kern/offline` (README.md "Tests"), which `kerntest/offline_test.go` holds it to.
+  imports `kern/offline` (docs/tests.md "Tests"), which `kerntest/offline_test.go` holds it to.
 - `gofmt -l $(git ls-files '*.go')` lists nothing: `check` fails on any file it lists.
-- `.github/workflows/check.yml` is the check `check` the ruleset requires (README.md "Tests").
+- `.github/workflows/check.yml` is the check `check` the ruleset requires (docs/tests.md "Tests").
 
 ## Hooks
 
@@ -46,7 +46,7 @@ still names SE or one host (`kerntest/testdata/names-se-or-host.txt`).
 ## The release
 
 `release.toml` owns kern's version and its tag, `v<version>` under kern's own releases
-(README.md "Release"); `se.toml` names no version. `.github/workflows/release.yml` publishes the
+(docs/release.md "Release"); `se.toml` names no version. `.github/workflows/release.yml` publishes the
 release on the push to `main` that changes the version, and never changes one that exists. A
 landing assigns the version from the field report's `**Component kinds:** kern <kind>`, through
 `se.toml` `[binary]`; the release guard (`go run ./tools/release guard --dir .`) refuses a change

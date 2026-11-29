@@ -1,4 +1,4 @@
-# kern's release (README.md "Release"): it builds the bare core for six platforms with SHA256SUMS,
+# kern's release (docs/release.md "Release"): it builds the bare core for six platforms with SHA256SUMS,
 # the same bytes for one commit, through the release tool (tools/release), which reads release.toml,
 # and runs the template's tests. On a pull request it only builds and tests; on a push to main it
 # publishes the release v<version> that release.toml names, where it does not exist yet, so a push
@@ -48,7 +48,7 @@ jobs:
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
 
-  # The bare application builds and its tests pass (README.md "The template"): its own Go module,
+  # The bare application builds and its tests pass (docs/release.md "The template"): its own Go module,
   # on the Go its go.mod pins, and its pytest suite through uv, which builds and starts its core.
   template:
     runs-on: ubuntu-26.04

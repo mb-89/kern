@@ -1,7 +1,7 @@
-# What the GitHub component claims (README.md "Expectations"): the names it writes and the requests
+# What the GitHub component claims (docs/tests.md "Expectations"): the names it writes and the requests
 # it answers. Its tests meet every expectation pooled under them against its fake REST server
 # (hot_test.go), and its hot test meets them against GitHub itself and records each real answer
-# beside the expectation it met (README.md "Hot tests").
+# beside the expectation it met (docs/tests.md "Hot tests").
 
 [[claim]]
 name = "github.issues"

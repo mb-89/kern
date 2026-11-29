@@ -106,7 +106,7 @@ watches for, the input keys an answer must carry equal, and how long to wait, up
 The component files an issue and comments on one, and only from a filled template that the
 application's template component made and accepts: a write takes the filled template as that
 component answered it, never a title, a body or fields kern checks itself. Before anything reaches
-GitHub the write verb asks, on its request port `template-accept` (kern's README "Filled
+GitHub the write verb asks, on its request port `template-accept` (kern's docs/components.md "Filled
 templates"), whether the template component accepts it, and writes the title and the document it
 answers as they stand. Every caller that writes through kern passes the same gate: an agent host
 through the MCP door, a script through a command, another component through the verbs.
@@ -139,7 +139,7 @@ through the MCP door, a script through a command, another component through the 
 
 `github issue-create --repo OWNER/REPO --filled JSON [--label LABEL]...` and
 `github issue-comment --repo OWNER/REPO --number N --filled JSON` are writing commands
-(`writes = true`), which kern's MCP door serves as the tool `github_write` (kern's README "The MCP
+(`writes = true`), which kern's MCP door serves as the tool `github_write` (kern's docs/mcp.md "The MCP
 door"). Each asks its verb on a request port of its own, `file-issue` and `file-comment`, which the
 core delivers like any request: the ports are bound to the component's own verbs where the wiring
 binds them to nothing (`index.RequestPort.Self`). `--filled` is the filled template as the
@@ -214,7 +214,7 @@ README "Forbid lists"): the command `gh`, the host `api.github.com`, and the imp
 which only the relay runs, and the write verbs `issue-create` and `issue-comment`, whose hot test
 would write to GitHub, are claimed by none. `hot_test.go` meets every expectation the
 checkout's readers pool under them, against the fake REST server in the normal suite and against
-GitHub itself in its hot test (kern's README "Hot tests"):
+GitHub itself in its hot test (kern's docs/tests.md "Hot tests"):
 
 ```sh
 KERN_HOT=1 go test -count=1 -run '^TestHot$' ./components/github/

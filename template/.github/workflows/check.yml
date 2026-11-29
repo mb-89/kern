@@ -1,5 +1,5 @@
 # The application's CI, the check its main's ruleset requires: kern's battery, the Go and Python
-# tests within se.toml [tests]'s budget (kern's README "The battery"). It calls the battery's copy
+# tests within se.toml [tests]'s budget (kern's docs/release.md "The battery"). It calls the battery's copy
 # that `se new app` writes beside it at kern's pin (SE's README "Workflows").
 name: check
 

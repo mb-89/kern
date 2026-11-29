@@ -56,7 +56,7 @@ var (
 // Forbidden is the clock's forbid list (index.Forbids): reading and waiting on
 // the system time, which only the clock's own code and the host's clock may
 // do. Any other component reads a counter of the clock instead, and a wait for
-// an answer waits on host.Clock (README.md "Forbid lists").
+// an answer waits on host.Clock (docs/tests.md "Forbid lists").
 var Forbidden = index.Forbidden{Calls: []string{
 	// Go
 	"time.Now", "time.Since", "time.Until", "time.Sleep", "time.After", "time.Tick",

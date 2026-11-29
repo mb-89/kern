@@ -3,7 +3,7 @@
 An I/O module's hot test meets the expectations pooled under the names it claims against the real service, and
 records each real answer beside the expectation it met: ``<file>.recorded.json`` beside ``<file>.toml``. A
 reader's fake answers from the recording where one exists, says where one is older than a set age, and refuses
-one that no longer fits its expectation (README.md "Hot tests")::
+one that no longer fits its expectation (docs/tests.md "Hot tests")::
 
     {"recordings": [
       {"expect": 1, "name": "github.issue", "request": "issue", "ask": {...}, "hot": "github",

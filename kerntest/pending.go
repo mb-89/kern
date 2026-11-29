@@ -13,7 +13,7 @@ import (
 	"kern/git"
 )
 
-// A new expectation is pending until its claimer first meets it (README.md
+// A new expectation is pending until its claimer first meets it (docs/tests.md
 // "Pending expectations"). Nothing stores that state: the reader's check
 // refuses to land a change whose expectation its claimer does not meet, so
 // every expectation the integration branch holds is one its claimer met when

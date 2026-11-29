@@ -7,7 +7,7 @@
 // given up"): Abandon as call.core.abandon, Gone as the dead-caller check.
 //
 // Expecting answers a component's tests from its own expectation file
-// instead of seeds and answerers (README.md "Expectations"), so no test fakes
+// instead of seeds and answerers (docs/tests.md "Expectations"), so no test fakes
 // the component on the other side; Module.Meet holds a writer to the pooled
 // expectations it claims, and Check holds a wiring's components to every one.
 package kerntest
@@ -84,7 +84,7 @@ func New(c *index.Component) (*Fake, error) {
 // Where an I/O module's hot test recorded the real answer to an expectation
 // beside path (RecordingsFile), the fake answers with the recording instead
 // of the value the expectation states; it refuses a recording that no longer
-// fits its expectation, and Stale names each older than MaxAge (README.md
+// fits its expectation, and Stale names each older than MaxAge (docs/tests.md
 // "Hot tests").
 func Expecting(c *index.Component, path string, opts ...Option) (*Fake, error) {
 	o := options{now: time.Now, maxAge: RecordingAge}

@@ -4,7 +4,7 @@
 // reaches all three, and what the editor shows is what the tests find. Its
 // rules are each managed file's template or schema, links that reach
 // nothing, names over their caps, and generated files marked and declared
-// (README.md "Language server").
+// (docs/language-server.md "Language server").
 //
 // Check is pure: it reads the files it is handed and nothing else, so its
 // callers hand it the warm model (components/files), with the editor's open

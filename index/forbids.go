@@ -10,7 +10,7 @@ import (
 // Forbidden is an I/O component's forbid list: what it replaces, which only
 // its own code may use. No other component's code may use an entry; the scan
 // before a commit, the landing's suite and CI refuse one that does (package
-// forbid, README.md "Forbid lists"), the catalog check at start does not.
+// forbid, docs/tests.md "Forbid lists"), the catalog check at start does not.
 type Forbidden struct {
 	// Calls are functions, a Go <import path>.<name> such as time.Now or
 	// os/exec.Command, or a Python <module>.<name> such as time.sleep or
