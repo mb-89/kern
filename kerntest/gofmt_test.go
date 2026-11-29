@@ -37,8 +37,6 @@ func unformatted(fsys fs.FS) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		// A checkout with CRLF line ends (the Windows leg) is compared as gofmt reads it.
-		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
 		formatted, err := format.Source(data)
 		if err != nil {
 			found = append(found, path+": "+err.Error())
@@ -64,8 +62,9 @@ func TestEveryGoFileIsFormatted(t *testing.T) {
 	}
 }
 
-// The check names a file gofmt would rewrite and one that does not parse,
-// and passes a formatted file, a file that is no Go file and testdata.
+// The check names a file gofmt would rewrite, a CRLF one among them as gofmt
+// -l does, and one that does not parse, and passes a formatted file, a file
+// that is no Go file and testdata.
 func TestTheFormatCheckNamesAnUnformattedFile(t *testing.T) {
 	t.Parallel()
 	fsys := fstest.MapFS{
@@ -80,7 +79,7 @@ func TestTheFormatCheckNamesAnUnformattedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found) != 2 || !strings.HasPrefix(found[0], "b/broken.go: ") || found[1] != "b/spaced.go" {
-		t.Fatalf("the check finds %q, and wants b/broken.go with its error, then b/spaced.go", found)
+	if len(found) != 3 || found[0] != "a/crlf.go" || !strings.HasPrefix(found[1], "b/broken.go: ") || found[2] != "b/spaced.go" {
+		t.Fatalf("the check finds %q, and wants a/crlf.go, b/broken.go with its error, then b/spaced.go", found)
 	}
 }

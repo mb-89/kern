@@ -72,12 +72,11 @@ var moveOutSkipped = map[string]bool{
 // caches, and the .se and .venv folders a local or CI checkout of kern holds.
 var moveOutSkippedDirs = map[string]bool{".git": true, "__pycache__": true, ".se": true, ".venv": true}
 
-// dataLines answers a data file's lines without blank and # comment lines,
-// a Windows checkout's \r trimmed.
+// dataLines answers a data file's lines without blank and # comment lines.
 func dataLines(text string) []string {
 	var lines []string
 	for _, l := range strings.Split(text, "\n") {
-		l = strings.TrimSpace(strings.TrimRight(l, "\r"))
+		l = strings.TrimSpace(l)
 		if l != "" && !strings.HasPrefix(l, "#") {
 			lines = append(lines, l)
 		}
@@ -272,7 +271,7 @@ func TestMoveOutListsWhatNamesSEOrAHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first, _, _ := strings.Cut(strings.ReplaceAll(string(text), "\r\n", "\n"), "\n"); first != lint.Line(moveOutGenerator, moveOutSource, lint.Hash) {
+	if first, _, _ := strings.Cut(string(text), "\n"); first != lint.Line(moveOutGenerator, moveOutSource, lint.Hash) {
 		t.Errorf("%s opens with %q, and wants its marker; run go test ./kerntest -run MoveOut -update", listFile, first)
 	}
 	list, err := parseMoveOutList(string(text))

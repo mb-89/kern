@@ -81,8 +81,7 @@ component = "filer"
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A Windows checkout writes the fixture with CRLF: the case reads it as LF.
-	plain := strings.ReplaceAll(string(data), "\r\n", "\n")
+	plain := string(data)
 	text := strings.Replace(plain, `number = 1, url = "https://github.com/owner/repo/issues/1" }
 exact = ["ask", "answer.repo"]`, `number = 2, url = "https://github.com/owner/repo/issues/2" }
 exact = ["ask", "answer.repo", "answer.number"]`, 1)
