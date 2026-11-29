@@ -55,6 +55,12 @@ The contract suite runs `contract/cases.json` three times: against the Go fake
 (`contract/real_test.go`, Python 3.11 or later, from `KERN_PYTHON` or the path), and against the
 Python fake (`python/tests/`, `se.toml` `[tests.beside.python]`, which needs no Go).
 
+The git door's contract (`git/contract_test.go`) holds the fake (`git/gitfake`) to real git, never
+to SE's Python fake: where the two fakes differ, the Go fake answers as git does, and a case pins
+the answer the real leg gives. A case compares a path the fake answers by the folder it lies in,
+links resolved, never by the path itself: the fake holds no `.git` on disk, so on Windows such a
+path keeps a short name (`RUNNER~1`) that resolving a folder that exists expands.
+
 The long-step case, `contract/longstep_test.go`, asks a relay step after a local phase longer than
 the server's expiry of a reply permission, NATS's two minutes, the one limit on the path that no
 fake clock reaches. It runs in `go test ./...` in under a second: `KERN_REPLY_DEFAULT` (`cli`)
