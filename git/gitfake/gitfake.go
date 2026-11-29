@@ -51,7 +51,7 @@ func (f *Fake) Calls() [][]string {
 
 type repository struct {
 	root   string
-	head   string            // refs/heads/<branch>
+	head   string            // refs/heads/<branch>, or a commit where HEAD is detached
 	refs   map[string]string // full ref name -> commit
 	sym    map[string]string // full ref name -> the ref it names
 	index  map[string]string // tracked path -> content
@@ -121,7 +121,7 @@ func (f *Fake) Run(_ context.Context, c git.Command) (string, error) {
 		"init": f.initRepo, "config": f.config, "add": f.add, "commit": f.commit, "tag": f.tag,
 		"update-ref": f.updateRef, "symbolic-ref": f.symbolicRef, "rev-parse": f.revParse,
 		"diff": f.diff, "ls-files": f.lsFiles, "for-each-ref": f.forEachRef, "remote": f.remote,
-		"archive": f.archive,
+		"archive": f.archive, "clone": f.clone, "checkout": f.checkout,
 	}
 	handler, ok := commands[args[0]]
 	if !ok {
@@ -380,7 +380,7 @@ func (f *Fake) commit(c call) (string, *refusal) {
 	if message == "" {
 		return "", refuse(1, "Aborting commit due to empty commit message.")
 	}
-	parent := r.refs[r.head]
+	parent := r.headCommit()
 	if parent != "" && !empty && same(f.commits[parent].tree, r.index) {
 		return "", refuse(1, "nothing to commit, working tree clean")
 	}
@@ -408,7 +408,11 @@ func (f *Fake) commit(c call) (string, *refusal) {
 	sum := sha1.Sum([]byte(fmt.Sprintf("%v|%s|%s|%v|%v|%d|%d", sortedTree(tree), parent, message, author, committer, cm.when.Unix(), len(f.commits))))
 	id := hex.EncodeToString(sum[:])
 	f.commits[id] = cm
-	r.refs[r.head] = id
+	if r.detached() {
+		r.head = id
+	} else {
+		r.refs[r.head] = id
+	}
 	return "", nil
 }
 
@@ -442,6 +446,9 @@ func (f *Fake) resolve(r *repository, rev string) (string, bool) {
 	}
 	name := rev
 	if rev == "HEAD" {
+		if r.detached() {
+			return r.head, r.head != ""
+		}
 		name = r.head
 	}
 	for _, full := range []string{name, "refs/" + name, "refs/tags/" + name, "refs/heads/" + name, "refs/remotes/" + name} {
@@ -450,6 +457,18 @@ func (f *Fake) resolve(r *repository, rev string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// detached says whether HEAD names a commit rather than a branch.
+func (r *repository) detached() bool { return !strings.HasPrefix(r.head, "refs/") }
+
+// headCommit answers the commit HEAD names, "" on a branch with no commit yet.
+func (r *repository) headCommit() string {
+	if r.detached() {
+		return r.head
+	}
+	id, _ := r.ref(r.head)
+	return id
 }
 
 // ref answers the commit a full ref name holds, following a symbolic one.
