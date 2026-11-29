@@ -116,7 +116,7 @@ func TestAutoTakesTheProxyWhereRESTAnswersThroughIt(t *testing.T) {
 				t.Fatalf("the outbox holds %+v (%q), and wants nothing", v.V, g.Outbox())
 			}
 			asked, answered := f.log()
-			want := []string{"/rate_limit", "/repos/alice/demo/issues/7", `/repos/alice/demo/issues/7 "34"`}
+			want := []string{"/rate_limit", "/repos/alice/demo/issues/7", "/repos/alice/demo/issues/7 " + etagOf(f.bodies["/repos/alice/demo/issues/7"])}
 			if fmt.Sprint(asked) != fmt.Sprint(want) || fmt.Sprint(answered) != "[200 200 304]" {
 				t.Fatalf("GitHub was asked %q and answered %v, and wants %q answered [200 200 304]", asked, answered, want)
 			}

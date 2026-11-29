@@ -1,6 +1,7 @@
 package github_test
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -265,7 +266,7 @@ func newFake(t *testing.T) (*fakeGitHub, *httptest.Server) {
 			f.answered = append(f.answered, http.StatusNotFound)
 			return
 		}
-		etag := fmt.Sprintf(`"%x"`, len(body))
+		etag := etagOf(body)
 		if r.Header.Get("If-None-Match") == etag {
 			w.WriteHeader(http.StatusNotModified)
 			f.answered = append(f.answered, http.StatusNotModified)
@@ -280,6 +281,13 @@ func newFake(t *testing.T) (*fakeGitHub, *httptest.Server) {
 	}))
 	t.Cleanup(srv.Close)
 	return f, srv
+}
+
+// etagOf is the ETag the fake answers body with: a short hash of the body,
+// as GitHub's is, so any edit moves it, one that keeps the length too.
+func etagOf(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return fmt.Sprintf(`"%x"`, sum[:8])
 }
 
 func (f *fakeGitHub) log() ([]string, []int) {
@@ -344,9 +352,43 @@ func TestTheTokenBackendReadsWithETags(t *testing.T) {
 		t.Fatalf("the second read answers %q, %v", r.Text, err)
 	}
 	asked, answered := f.log()
-	want := []string{"/repos/alice/demo/issues/7", `/repos/alice/demo/issues/7 "34"`}
+	want := []string{"/repos/alice/demo/issues/7", "/repos/alice/demo/issues/7 " + etagOf(f.bodies["/repos/alice/demo/issues/7"])}
 	if fmt.Sprint(asked) != fmt.Sprint(want) || fmt.Sprint(answered) != "[200 304]" {
 		t.Fatalf("GitHub was asked %q and answered %v, and wants %q answered [200 304]", asked, answered, want)
+	}
+}
+
+// An edit that keeps the body's length still moves its ETag, as GitHub's
+// does: the next read is answered 200, not 304, and the snapshot holds the
+// edit.
+func TestASameLengthEditIsReadAgain(t *testing.T) {
+	t.Parallel()
+	f, srv := newFake(t)
+	_, ix := started(t, github.Options{Clock: &clock{now: nine}, Token: token(""), Cloud: notCloud},
+		wiring(t, fmt.Sprintf(`backend = "token", api = %q`, srv.URL)))
+	if _, err := ix.Call("read", "issue", "alice", "demo", "7"); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/repos/alice/demo/issues/7"
+	f.mu.Lock()
+	before := f.bodies[path]
+	after := strings.Replace(before, "One issue", "Two issue", 1)
+	f.bodies[path] = after
+	f.mu.Unlock()
+	if len(after) != len(before) || after == before {
+		t.Fatalf("the edit %q wants another body of the same length as %q", after, before)
+	}
+	if etagOf(after) == etagOf(before) {
+		t.Fatalf("the edit kept the ETag %s", etagOf(after))
+	}
+	r, err := ix.Call("read", "issue", "alice", "demo", "7")
+	if err != nil || !strings.HasPrefix(r.Text, "Two issue,") {
+		t.Fatalf("the read after the edit answers %q, %v, and wants the edited title", r.Text, err)
+	}
+	asked, answered := f.log()
+	want := []string{path, path + " " + etagOf(before)}
+	if fmt.Sprint(asked) != fmt.Sprint(want) || fmt.Sprint(answered) != "[200 200]" {
+		t.Fatalf("GitHub was asked %q and answered %v, and wants %q answered [200 200]", asked, answered, want)
 	}
 }
 
