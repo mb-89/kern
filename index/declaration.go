@@ -142,6 +142,7 @@ func ReadDeclaration(path string) (*Component, error) {
 //	numbers = "[int]"                      # port = type
 //	[outputs.total]
 //	type = "int"; builtin = 0; derived = true; family = false; help = "..."
+//	serve = "tally"; mcp = "..."         # optional: served under one name, `<app> tally` and the door's tool tally
 //	[config.scale]
 //	type = "int"; builtin = 1; help = "..."
 //	[commands."tally note"]
@@ -221,12 +222,13 @@ func ParseDeclaration(data []byte) (*Component, error) {
 	outputs := d.table(doc, "outputs")
 	for _, port := range sortedKeys(outputs) {
 		where := "outputs." + port
-		t := d.sub(outputs, port, where, "type", "builtin", "help", "derived", "family")
+		t := d.sub(outputs, port, where, "type", "builtin", "help", "derived", "family", "serve", "mcp")
 		p, ok := d.port(t, where, port)
 		if !ok {
 			continue
 		}
 		p.Derived, p.Family = d.flag(t, where, "derived"), d.flag(t, where, "family")
+		p.Serve, p.ServeMCP = d.str(t, "serve", false), d.str(t, "mcp", false)
 		if p.Derived && p.Family {
 			d.fail("%s: a derivation writes no family", where)
 		}

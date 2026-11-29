@@ -77,6 +77,11 @@ class Port:
     help: str = ""
     derived: bool = False
     family: bool = False
+    #: The one name a plain output is served under: kern's command line verb and its MCP door's
+    #: tool of that name read it, with --head, --role and --json (kern's docs/mcp.md "Served outputs").
+    serve: str = ""
+    #: When an agent reads a served output, as the door's tool describes it.
+    mcp: str = ""
 
 
 @dataclass
@@ -182,7 +187,7 @@ def parse(data: bytes) -> Declaration:
             d.config[key] = p
     for port, t in sorted(_table(errs, doc, "outputs").items()):
         where = f"outputs.{port}"
-        p = _port(errs, t, where, port, ("type", "builtin", "help", "derived", "family"))
+        p = _port(errs, t, where, port, ("type", "builtin", "help", "derived", "family", "serve", "mcp"))
         if not p:
             continue
         p.derived, p.family = _flag(errs, t, where, "derived"), _flag(errs, t, where, "family")
@@ -190,6 +195,8 @@ def parse(data: bytes) -> Declaration:
             errs.append(f"{where}: a derivation writes no family")
         _name(errs, port, "output")
         _help(errs, p.help, f"output {port}")
+        p.serve, p.mcp = str(t.get("serve", "")), str(t.get("mcp", ""))
+        _served(errs, p)
         d.outputs[port] = p
     for n, t in sorted(_table(errs, doc, "commands").items()):
         where = f"commands.{_q(n)}"
@@ -350,6 +357,19 @@ def _q(v: object) -> str:
 def _name(errs: list[str], n: str, what: str) -> None:
     if not _PORT.match(n):
         errs.append(f"{what} {_q(n)} needs a local name of letters, digits and dashes")
+
+
+def _served(errs: list[str], p: Port) -> None:
+    """Refuses a served output as kern's Go reader does (index.Port.Serve)."""
+    if not p.serve:
+        if p.mcp:
+            errs.append(f"output {p.name} says when an agent reads it, and is served under no name")
+    elif not _PORT.match(p.serve):
+        errs.append(f"output {p.name} is served under {_q(p.serve)}, which needs letters, digits and dashes")
+    elif p.family:
+        errs.append(f"output {p.name} is a family, and only a plain output is served under one name")
+    elif not p.mcp.strip():
+        errs.append(f"output {p.name} is served as {p.serve}, and says not when an agent reads it")
 
 
 def _help(errs: list[str], h: object, what: str) -> None:

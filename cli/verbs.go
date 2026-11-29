@@ -236,7 +236,9 @@ func refuse(name, verb string, stderr io.Writer) int {
 
 // Run is the command named name: it serves the components registered with
 // index.Register before it is called, runs the verb args name from the table
-// (Add), or Bare where none is given, and answers the exit code.
+// (Add), else the output the checkout's catalog serves under that name
+// (index.Port.Serve, runServed), or Bare where none is given, and answers
+// the exit code.
 func Run(name string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		if Bare.Run == nil {
@@ -250,6 +252,9 @@ func Run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	v, ok := lookup(verb)
 	if !ok {
+		if code, served := runServed(name, verb, args[1:], os.Stdin, stdout, stderr); served {
+			return code
+		}
 		return refuse(name, verb, stderr)
 	}
 	return call(name, v, args[1:], os.Stdin, stdout, stderr)
