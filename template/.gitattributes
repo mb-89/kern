@@ -1,2 +1,5 @@
+# Every checkout, Windows included, writes tracked text files with LF (tests/test_line_ends.py
+# holds this line).
+* text=auto eol=lf
 *.sh text eol=lf
 RUNME.conf text eol=lf
