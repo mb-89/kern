@@ -2,6 +2,7 @@
 # Everything under kern/ that names SE or one host, as it stands: kind, file, match,
 # tab-separated; moveout_test.go reports what differs.
 host-folder	docs/mcp.md	.github/hooks/
+host-folder	docs/retro-2026-11-24-to-29.md	.claude/
 host-hook	cli/cli.go	PostToolUse
 host-hook	cli/cli.go	PreToolUse
 host-hook	cli/cli.go	SessionStart
@@ -36,6 +37,11 @@ host-hook	components/github/github_test.go	mcp__github__
 host-hook	components/github/github_test.go	tool_input
 host-hook	components/github/github_test.go	tool_name
 host-hook	components/github/github_test.go	tool_response
+host-hook	components/github/githubtest/githubtest.go	PostToolUse
+host-hook	components/github/githubtest/githubtest.go	mcp__github__
+host-hook	components/github/githubtest/githubtest.go	tool_input
+host-hook	components/github/githubtest/githubtest.go	tool_name
+host-hook	components/github/githubtest/githubtest.go	tool_response
 host-hook	components/github/lists_test.go	PostToolUse
 host-hook	components/github/lists_test.go	mcp__github__
 host-hook	components/github/lists_test.go	tool_input
@@ -104,11 +110,14 @@ host-hook	docs/mcp.md	hookSpecificOutput
 host-hook	docs/mcp.md	permissionDecision
 host-hook	docs/mcp.md	tool_input
 host-hook	docs/mcp.md	tool_name
+host-hook	docs/retro-2026-11-24-to-29.md	PreToolUse
 host-hook	host/core.go	PostToolUse
 host-hook	host/core.go	SessionEnd
 host-hook	host/declared.go	PostToolUse
 host-hook	host/door.go	"Bash"
 host-hook	host/door.go	PreToolUse
+host-hook	host/guidance_test.go	SessionEnd
+host-hook	host/guidance_test.go	SessionStart
 host-hook	host/host_test.go	PreToolUse
 host-hook	host/host_test.go	SessionEnd
 host-hook	host/host_test.go	SessionStart
@@ -143,6 +152,9 @@ host-hook	index/inlet.go	PreToolUse
 host-hook	index/inlet_test.go	PostToolUse
 host-hook	index/inlet_test.go	PreToolUse
 host-hook	index/wiring_test.go	SubagentStop
+host-hook	kerntest/hear_test.go	PostToolUse
+host-hook	kerntest/hear_test.go	tool_name
+host-hook	kerntest/kerntest.go	PostToolUse
 host-variable	components/github/README.md	CLAUDE_CODE_REMOTE
 host-variable	components/github/github.go	CLAUDE_CODE_REMOTE
 host-variable	components/github/zero_test.go	CLAUDE_CODE_REMOTE
@@ -179,6 +191,14 @@ se-file	docs/retro-2026-11-22-to-24.md	scripts/retro.py
 se-file	docs/retro-2026-11-22-to-24.md	scripts/se_start.py
 se-file	docs/retro-2026-11-22-to-24.md	scripts/work_tickets.py
 se-file	docs/retro-2026-11-22-to-24.md	se.toml
+se-file	docs/retro-2026-11-24-to-29.md	.se/metrics
+se-file	docs/retro-2026-11-24-to-29.md	.se/modules
+se-file	docs/retro-2026-11-24-to-29.md	.se/realrun
+se-file	docs/retro-2026-11-24-to-29.md	.se/scratch
+se-file	docs/retro-2026-11-24-to-29.md	.se/work
+se-file	docs/retro-2026-11-24-to-29.md	scripts/retro.py
+se-file	docs/retro-2026-11-24-to-29.md	scripts/se_start.py
+se-file	docs/retro-2026-11-24-to-29.md	scripts/work_tickets.py
 se-file	docs/tests.md	se.toml
 se-file	docs/upgrading.md	scripts/generated.py
 se-file	docs/upgrading.md	scripts/se_modules.py
@@ -226,23 +246,27 @@ se-name	components/github/write_test.go	SE
 se-name	components/hooks/README.md	SE
 se-name	contract/kern_test.go	SE
 se-name	docs/components.md	SE
+se-name	docs/host.md	SE
 se-name	docs/language-server.md	SE
 se-name	docs/layout.md	SE
 se-name	docs/mcp.md	SE
 se-name	docs/release.md	SE
 se-name	docs/retro-2026-11-22-to-24.md	SE
+se-name	docs/retro-2026-11-24-to-29.md	SE
 se-name	docs/tests.md	SE
 se-name	docs/upgrading.md	SE
 se-name	filled/filled.go	SE
 se-name	generated.yaml	SE
 se-name	git/contract_test.go	SE
 se-name	git/git.go	SE
+se-name	git/gitfake/clone.go	SE
 se-name	git/gitfake/gitfake.go	SE
 se-name	git/gitfake/state.go	SE
 se-name	git/gitfake/state_test.go	SE
 se-name	home/home.go	SE
 se-name	home/home_test.go	SE
 se-name	home/testdata/origins.json	SE
+se-name	host/guidance.go	SE
 se-name	host/hook.go	SE
 se-name	host/scripts.go	SE
 se-name	host/standing.go	SE
@@ -268,6 +292,7 @@ se-variable	.github/workflows/check.yml	SE_COMPONENT_KINDS
 se-variable	cli/cli.go	SE_GIT_DOOR
 se-variable	docs/layout.md	SE_GIT_DOOR
 se-variable	docs/release.md	SE_COMPONENT_KINDS
+se-variable	docs/retro-2026-11-24-to-29.md	SE_COMPONENT_KINDS
 se-variable	git/git.go	SE_GIT_DOOR
 se-variable	git/gitfake/state.go	SE_GIT_DOOR
 se-variable	git/gitfake/state_test.go	SE_GIT_DOOR
