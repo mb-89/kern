@@ -2,8 +2,8 @@
 
 kern is the Go core every application builds on ([README.md](README.md)). It is worked by SE's
 roles; SE's agent definitions and its work model are the rules of how, and this file names what is
-kern's own. `<se>` is where SE lives: the start hook names it as `SE root: <path>`; in CI it is
-`.se/ci/se`, SE checked out at the commit `se.lock` locks. `.se/` is git-ignored.
+kern's own. `<se>` is where SE lives: the start hook names it as `SE root: <path>`. kern pins no SE
+version: SE works on kern at the SE that runs, and kern's CI runs no SE. `.se/` is git-ignored.
 
 ## Tests
 
@@ -59,9 +59,10 @@ moves to the tested landing commit, the integrator's `mb <mb>` commit that `chec
 commit on `main` carries an address (SE's README "Landing on main"). Commit messages carry no
 tracker reference, no address and no trailer.
 
-`check` runs SE's tools at kern's SE pin, `se.toml` `[modules.se]` locked in `se.lock`:
-`<se>/scripts/se_modules.py --root . sync se` writes it and `update se` moves it.
-An SE landing therefore cannot fail kern's pull requests.
+`check` runs kern's own checks only: no SE clone, no SE tool. SE's checks (the public check, the
+issue rule, the field report, the suite in its budget, the generated-file check) reach kern through
+SE itself, at its running version: `integrate` runs them before it lands, and SE's hooks at commit
+and push. An SE landing therefore cannot fail kern's pull requests.
 
 ## What belongs in kern
 

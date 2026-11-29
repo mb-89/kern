@@ -1,3 +1,6 @@
+# SE's settings for kern, read when SE works on kern: they pin no SE version, and nothing of kern's
+# own (its CI, its hooks, its tests) reads them on SE's behalf, so SE works on kern at the SE that
+# runs (SE's docs/method.md "What a project keeps").
 [project]
 # release.toml owns kern's version and its tag v<version> (README.md "Release"), so this table names
 # no version: the landing assigns kern's version from the field report's `**Component kinds:**
@@ -19,13 +22,6 @@ release = "release.toml"
 # (SE's README "Landing on main").
 [integrate]
 landing = "fast-forward"
-
-# SE, at the commit se.lock locks: kern's check runs SE's tools (the commit gate, the issue rule,
-# the field report and the suite) at this pin, so an SE landing cannot fail kern's pull requests
-# (SE's README "Workflows"). `se_modules.py --root . sync se` writes se.lock.
-[modules.se]
-url = "../SE.git"
-version = "^5"
 
 # kern's Go tests (README.md "Tests"), with their own time and budget. A cold build of kern with
 # NATS compiles in about 19 to 23 s (SE's docs/go-core.md "Measurements"), its test binaries once
