@@ -59,10 +59,12 @@ limit_seconds = 30
 
 # kern's own commit checks, which SE's commit hook runs on the staged tree, so a commit that breaks
 # one is refused before it exists (SE's docs/settings.md "Commit checks"). Each is kern's own: a vet,
-# and the tests of kern's suite that hold its formatting, its waits (no test waits on the wall
-# clock, docs/tests.md "Tests") and its generated files (docs/language-server.md "Generated files").
+# the tests of kern's suite that hold its formatting, its waits (no test waits on the wall clock,
+# docs/tests.md "Tests") and its generated files (docs/language-server.md "Generated files"), and
+# the scan of the forbid lists (docs/tests.md "Forbid lists").
 [commit_checks]
 vet = ["go", "vet", "./..."]
 formatted = ["go", "test", "-count=1", "-run", "^TestEveryGoFileIsFormatted$", "./kerntest/"]
 waits = ["go", "test", "-count=1", "-run", "^TestNoTestWaitsOnTheWallClock$", "./kerntest/"]
 generated = ["go", "test", "-count=1", "-run", "^TestKernsGeneratedFilesAreMarkedAndDeclared$", "./lint/"]
+forbids = ["go", "run", "./cmd/kern", "forbids"]

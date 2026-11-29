@@ -10,8 +10,9 @@ kern's `se.toml` declares its tests, with their time and budget (SE's README "Te
 `[tests]` is kern's Go tests, and beside them `[tests.beside.python]` the Python SDK's tests
 (`python/tests`, pytest through uv from the root's `pyproject.toml`), `[tests.beside.template]`
 the template's, and `[tests.beside.release-guard]` (below).
-`work_tickets.py suite --worktree .`, SE's suite command at kern's SE pin, runs them all, and
-`integrate` runs the same, so a red test refuses the integration.
+SE's suite command, `work_tickets.py suite --worktree .` at the SE that runs, runs them all
+within their budgets when SE lands a change, so a red test refuses the integration; kern's CI runs
+the same tests without SE (below).
 
 No test waits on the wall clock. A time limit under test (a step wait, a reply's expiry, a hang-up,
 a beat) is shortened to milliseconds through the core's options or its `KERN_*` variables, or the
@@ -22,9 +23,9 @@ state that gives no event of its own, such as a process's end, repeats through `
 The wait check, `kerntest/waits_test.go`, refuses in every `_test.go` of kern a `time.Sleep`, a
 `time.After`, a `time.NewTimer` and a deadline from `time.Now` (`time.Now().Add`), under any import
 name of package `time`. It runs in `go test ./...`, so the landing's suite, the push to `main`
-(which needs a passing suite recorded) and CI's `check` refuse a test that waits on the wall clock.
-SE's commit hook runs no command of a project's yet, so a commit is held to it only once SE's hook
-runs one.
+(which needs a passing suite recorded) and CI's `check` refuse a test that waits on the wall clock,
+and SE's commit hook runs it as kern's commit check `waits` (`se.toml` `[commit_checks]`), so a
+commit is held to it too.
 
 kern's suite runs with the network cut. Every package of kern with tests imports `kern/offline`
 in a test file, `offline_test.go`, and `kerntest/offline_test.go` refuses one that does not. At
@@ -36,15 +37,18 @@ on loopback answer as before. `python/tests/conftest.py` cuts the Python SDK's t
 refusing every lookup of an address that is no loopback one. A hot test's run (`KERN_HOT`) leaves
 the network whole ([Hot tests](#hot-tests)).
 
-`.github/workflows/check.yml` is the check `main`'s ruleset requires, `check`. Its job `check`
-gates the commits with SE's public check, holds a pull request to the work model's issue rule and
-its field report, fails where `gofmt -l` lists a file, vets kern and runs the suite (`--full`
-nightly), all with SE's tools at the commit `se.lock` locks for `[modules.se]`. The job
+`.github/workflows/check.yml` is the check `main`'s ruleset requires, `check`. It runs kern's own
+checks only, and clones no SE: its job `check` fails where `gofmt -l` lists a file, vets kern and
+runs the Go tests, the Python SDK's tests, the template's tests and the release guard. The job
 `kern-platforms` runs kern's vet and tests on Windows, where the detached start and the stop
-differ; `check` needs it and fails unless every leg passed. `kern-platforms-queue` reports a leg
-that never got a runner, and `check-rerun.yml` re-runs such a first attempt once (SE's README
-"Platform legs and their queue"). kern is built for darwin, and not tested there: no leg runs on
-macOS.
+differ; `check` needs it and fails unless every leg passed. kern is built for darwin, and not
+tested there: no leg runs on macOS. SE's own checks (the public check, the issue rule, the field
+report, the suite in its budget) reach kern through SE: `integrate` runs them before it lands.
+
+SE's commit hook runs kern's own commit checks, `se.toml` `[commit_checks]`, on the staged tree:
+`vet`, `formatted` (`kerntest/gofmt_test.go`, which refuses what `gofmt -l` lists), `waits`,
+`generated` ([Generated files](language-server.md#generated-files)) and `forbids`
+([Forbid lists](#forbid-lists)).
 
 The contract suite runs `contract/cases.json` three times: against the Go fake
 (`contract/fake_test.go`), against the real core with tally's Python process placed and attached
@@ -264,8 +268,8 @@ on = "folders"                               # optional: forbidden only on the f
 - **When it runs.** Before code is committed, never at start: the catalog check does not scan, as
   that is too late and costs every start. `kern forbids` (an application's `<name> forbids`) is
   the command, and `cmd/kern/forbids_test.go` holds kern's own tree to it in `go test ./...`, so
-  the landing's suite and CI's `check` refuse a change that breaks it. SE's commit hook runs no
-  command of a project's yet, so a commit is held to it only once SE's hook runs one.
+  the landing's suite and CI's `check` refuse a change that breaks it, and SE's commit hook runs
+  the command as kern's commit check `forbids`.
 - **The core** (`host/`, `bus/`, `cli/`, `mcp/`) is no module and is not scanned: its waits for an
   answer read `host.Clock`, and the timers check (`kerntest/timers_test.go`) holds every file of
   kern to starting no timer outside the clock component and the host's clock.
