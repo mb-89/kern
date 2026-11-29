@@ -767,7 +767,8 @@ func TestRevParseAnswersTheTreeAndTheCommonDir(t *testing.T) {
 			if !filepath.IsAbs(filepath.FromSlash(out)) {
 				out = filepath.Join(dir, out)
 			}
-			if !samePath(out, filepath.Join(root, ".git")) {
+			// the fake holds no .git on disk, so the folder it lies in is compared, links resolved
+			if filepath.Base(filepath.FromSlash(out)) != ".git" || !samePath(filepath.Dir(filepath.FromSlash(out)), root) {
 				t.Errorf("rev-parse --git-common-dir in %s answers %q", dir, out)
 			}
 		}
