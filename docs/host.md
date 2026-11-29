@@ -66,8 +66,9 @@ bare run with `cli.Bare`, and the help renders them all.
   from it; the person blessed this on 24 Nov (kern's retro, finding 7).
 - **Guards.** An I/O component that declares `index.Guards` is asked after the event is heard:
   the first instance that refuses it answers the effect `deny` with its reason, and no bound
-  command runs. The [files component](../components/files/README.md) is kern's one guard
-  ([Agent tools](mcp.md#agent-tools)).
+  command runs. The [hooks door](mcp.md#the-hooks-door) is the guard behind which every door's rules
+  answer; the [files component](../components/files/README.md) guards on its own where no hooks door
+  runs ([Agent tools](mcp.md#agent-tools)).
 - **Hooks a command answers.** The wiring's `[hooks]` binds a host's event to a command, such as
   `Stop = "work_tickets.py stop-check"`; the core refuses to start where no instance declares it.
   The core runs it with one argument, `--hook=` and the event's JSON, and answers the effect

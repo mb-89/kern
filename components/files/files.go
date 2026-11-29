@@ -178,6 +178,7 @@ type Files struct {
 	model    map[string]File // by path
 	watching bool
 	w        Watcher
+	fronted  bool            // a hooks door asks Rule itself, so guard passes
 	cookies  map[string]bool // each cookie's absolute path, and whether it was heard
 	done     chan struct{}
 	ended    chan struct{}

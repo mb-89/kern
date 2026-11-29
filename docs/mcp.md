@@ -194,3 +194,23 @@ core answers: with kern down every tool call passes, reads and searches included
 Copilot CLI's hooks reference (docs.github.com, copilot/reference/hooks-reference), VS Code's
 (code.visualstudio.com, docs/agents/reference/hooks-reference) and Claude Code's
 (code.claude.com, docs/en/hooks), each read 2026-11-22.
+
+## The hooks door
+
+The person's decision of 23 Nov: the shell is a door for agents too, behind the same bridgehead, so
+a door's rule holds wherever the agent reaches past the door's own tool. The
+[hooks door](../components/hooks/README.md) (`components/hooks/`, an instance `component = "hooks"`)
+answers each posted hook event, through its request port `hook-answer` and as the core's guard:
+
+- **One parse:** `host.ParseEvent` reads the tool call and cuts a shell command into its segments
+  once (`host.ParseShell`); each door's rule (`host.Door`) reads that parse, and a chain is refused
+  on the one segment that breaks a rule, naming it.
+- **The doors:** files refuses a write to a managed file, GitHub a shell's `gh issue create` and
+  `gh issue comment` (naming `github issue-create` and `github issue-comment`), and git the
+  subcommands the application names in `git-owns`, naming its command.
+- **A target it cannot read passes:** a variable, a glob, a command substitution, a leading `~`.
+- **The switch:** `hooks switch --off all` turns every refusal off (god mode), `--off <door>` one
+  door's; every answer reports its state.
+- **Without it:** where the wiring runs no hooks door, the files component guards on its own, as
+  [Agent tools](#agent-tools) says; once a hooks door starts, it fronts the files component, whose
+  own guard then passes.
