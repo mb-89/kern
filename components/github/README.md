@@ -253,7 +253,8 @@ README "Forbid lists"): the command `gh`, the host `api.github.com`, and the imp
 ## Claims and its hot test
 
 `expect.toml` claims the families `github.issues`, `github.pulls`, `github.checks`,
-`github.issue-lists` and `github.pull-lists`, which an application's derivations read whole, the
+`github.issue-lists`, `github.pull-lists` and `github.open-lists`, which an application's
+derivations read whole, the
 name `github.comments`, and the read verbs' requests, `github.issue`, `github.pull`,
 `github.check-runs`, `github.comment-list`, `github.issue-list`, `github.pull-list` and `github.open-list`,
 and the verbs that write, `github.step`, `github.issue-create` and `github.issue-comment`, marked
@@ -278,7 +279,11 @@ each step it stands in its outbox as the session's tool would (`kerntest.Module.
 
 `githubtest` exports this module to applications: `githubtest.Module(t)` is the component's
 `kerntest.Module` reaching a fake REST server of its own, which holds the placeholder repository
-`owner/repo` (its issue 1 and its comment) and takes the issue and the comment a write files.
+`owner/repo` (its open issue 1 and its comment, its open pull request 2) and takes the issue and
+the comment a write files. It answers the issue and pull lists as GitHub does, every page with its
+`Link` and ETag, the issues list holding the pull request too, and the open list's cheap check, so
+a reader of `open-list`, `issue-list`, `pull-list` and `github.open-lists` is met in the
+application's suite; the given `the open lists are read` reads them.
 An application meets its readers of the component's names against it, `githubtest.Module(t).Meet(pool)`,
 and loads it in its wiring's check (`kerntest.Check`, `kerntest.CheckShared`), so it never fakes the
 component; `githubtest.NewServer(t)` names what the server took (`Posted`), and

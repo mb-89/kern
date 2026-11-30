@@ -27,6 +27,10 @@ name = "github.pull-lists"
 port = "pull-lists"
 
 [[claim]]
+name = "github.open-lists"
+port = "open-lists"
+
+[[claim]]
 name = "github.comments"
 port = "comments"
 

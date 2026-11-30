@@ -6,6 +6,7 @@
 package githubtest
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -28,11 +30,13 @@ import (
 
 // Owner and Repo are the placeholder repository a reader's expectation
 // names, which the fake REST server holds: its issue 1, titled Title, with
-// one comment, and the issue and the comment a write files there.
+// one comment, its pull request 2, titled PullTitle, both open, and the
+// issue and the comment a write files there.
 const (
-	Owner = "owner"
-	Repo  = "repo"
-	Title = "a title"
+	Owner     = "owner"
+	Repo      = "repo"
+	Title     = "a title"
+	PullTitle = "a pull request"
 )
 
 // Read is the time every read and write of Module is answered at.
@@ -53,8 +57,14 @@ func NewServer(t testing.TB) *Server {
 	s := &Server{}
 	home := Owner + "/" + Repo
 	bodies := map[string]string{
-		"/repos/" + home + "/issues/1":                              fmt.Sprintf(`{"number": 1, "title": %q, "state": "open", "html_url": "https://github.com/%s/issues/1", "user": {"login": %q}}`, Title, home, Owner),
+		"/repos/" + home + "/issues/1":                              issueJSON(home),
 		"/repos/" + home + "/issues/1/comments?page=1&per_page=100": fmt.Sprintf(`[{"id": 1, "user": {"login": %q}, "body": "a comment", "updated_at": "2026-11-22T08:00:00Z"}]`, Owner),
+	}
+	// lists are the list routes, each its items in every state, as GitHub
+	// orders them: the issues list holds the pull request too, as GitHub's does.
+	lists := map[string][]string{
+		"/repos/" + home + "/issues": {pullAsIssueJSON(home), issueJSON(home)},
+		"/repos/" + home + "/pulls":  {pullJSON(home)},
 	}
 	created := map[string]string{
 		"/repos/" + home + "/issues":            `{"number": 1, "html_url": "https://github.com/` + home + `/issues/1"}`,
@@ -80,8 +90,20 @@ func NewServer(t testing.TB) *Server {
 			return
 		}
 		body, ok := bodies[strings.ToLower(path)]
+		if items, listed := lists[strings.ToLower(r.URL.Path)]; listed && !ok {
+			var link string
+			if body, link, ok = page(items, r.URL); ok && link != "" {
+				w.Header().Set("Link", link)
+			}
+		}
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		etag := fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(body)))
+		w.Header().Set("ETag", etag)
+		if r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
 			return
 		}
 		fmt.Fprint(w, body)
@@ -89,6 +111,78 @@ func NewServer(t testing.TB) *Server {
 	t.Cleanup(srv.Close)
 	s.URL = srv.URL
 	return s
+}
+
+// The items the fake REST server holds, as GitHub's REST API answers them;
+// updated_at orders them for the open list's cheap check, the pull request
+// updated last.
+func issueJSON(home string) string {
+	return fmt.Sprintf(`{"number": 1, "title": %q, "state": "open", "html_url": "https://github.com/%s/issues/1", "user": {"login": %q}, "updated_at": "2026-11-22T07:00:00Z"}`, Title, home, Owner)
+}
+
+func pullJSON(home string) string {
+	return fmt.Sprintf(`{"number": 2, "title": %q, "state": "open", "html_url": "https://github.com/%s/pull/2", "user": {"login": %q}, "updated_at": "2026-11-22T08:00:00Z"}`, PullTitle, home, Owner)
+}
+
+func pullAsIssueJSON(home string) string {
+	return fmt.Sprintf(`{"number": 2, "title": %q, "state": "open", "html_url": "https://github.com/%s/pull/2", "user": {"login": %q}, "updated_at": "2026-11-22T08:00:00Z", "pull_request": {"url": "https://api.github.com/repos/%s/pulls/2"}}`, PullTitle, home, Owner, home)
+}
+
+// page answers one page of a list route as GitHub does: the items in the
+// state its query asks (open where it names none), per_page of them from
+// page, and the Link to the next page where one follows. A query it does not
+// read, a filter it cannot answer, is no route.
+func page(items []string, u *url.URL) (string, string, bool) {
+	q := u.Query()
+	state := q.Get("state")
+	if state == "" {
+		state = "open"
+	}
+	per, pg := 30, 1
+	for k, v := range q {
+		var err error
+		switch k {
+		case "state":
+			if state != "open" && state != "closed" && state != "all" {
+				return "", "", false
+			}
+		case "per_page":
+			per, err = strconv.Atoi(v[0])
+		case "page":
+			pg, err = strconv.Atoi(v[0])
+		case "sort", "direction":
+			// The items stand in the order the cheap check asks, updated last first.
+			if (k == "sort" && v[0] != "updated") || (k == "direction" && v[0] != "desc") {
+				return "", "", false
+			}
+		default:
+			return "", "", false
+		}
+		if err != nil || per < 1 || pg < 1 {
+			return "", "", false
+		}
+	}
+	var kept []string
+	for _, item := range items {
+		var m struct {
+			State string `json:"state"`
+		}
+		_ = json.Unmarshal([]byte(item), &m)
+		if state == "all" || m.State == state {
+			kept = append(kept, item)
+		}
+	}
+	from := min((pg-1)*per, len(kept))
+	to := min(from+per, len(kept))
+	link := ""
+	if to < len(kept) {
+		next := *u
+		nq := u.Query()
+		nq.Set("page", strconv.Itoa(pg+1))
+		next.RawQuery = nq.Encode()
+		link = fmt.Sprintf(`<%s>; rel="next"`, next.String())
+	}
+	return "[" + strings.Join(kept[from:to], ", ") + "]", link, true
 }
 
 // Posted answers each write the server took, as <path> <JSON body>, in order.
@@ -113,7 +207,7 @@ func Module(t testing.TB) kerntest.Module {
 
 // Reaching is the component's claimer module as it reaches the REST API api
 // with tok, its clock's time now: the given "issue 1 is read" reads issue 1
-// of owner/repo there. Its hot test reaches GitHub itself so, and skips the
+// of owner/repo there, and "the open lists are read" its open lists. Its hot test reaches GitHub itself so, and skips the
 // verbs that write.
 func Reaching(api string, tok func() (string, error), owner, repo string, now func() time.Time) kerntest.Module {
 	return kerntest.Module{Component: github.Component.Component, File: expectFile(),
@@ -138,6 +232,10 @@ func Reaching(api string, tok func() (string, error), owner, repo string, now fu
 			},
 			"the comments of issue 1 are read": func(f *kerntest.Fake) error {
 				_, err := f.BeginServe("comment-list", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
+				return err
+			},
+			"the open lists are read": func(f *kerntest.Fake) error {
+				_, err := f.BeginServe("open-list", github.OpenRef{Owner: owner, Repo: repo}).Wait()
 				return err
 			},
 		},
