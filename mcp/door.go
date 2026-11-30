@@ -92,6 +92,9 @@ type door struct {
 	leased atomic.Bool
 	// pages are the answers that need more than one page, by tool and arguments.
 	pages map[string][]string
+	// ctx ends with the connection; roots are the client's (roots.go).
+	ctx   context.Context
+	roots roots
 }
 
 // Serve serves the door on in and out, newline-delimited JSON-RPC as stdio
@@ -125,6 +128,7 @@ func Serve(ctx context.Context, o Options, in io.ReadCloser, out io.WriteCloser)
 		d.o.CatalogErr = err // the status tool names it
 	}
 	ctx, cancel := context.WithCancel(ctx)
+	d.ctx = ctx
 	supervised := make(chan struct{})
 	if o.Checkout && o.NoStart == "" {
 		go func() { defer close(supervised); d.supervise(ctx) }()
@@ -163,7 +167,11 @@ func (d *door) server() (*sdk.Server, error) {
 	s := sdk.NewServer(&sdk.Implementation{Name: o.App, Title: o.App, Version: o.Version}, &sdk.ServerOptions{
 		// The tools are fixed for the connection: no tools/list_changed.
 		Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
-		Instructions: fmt.Sprintf("%s's core in %s, its read-only commands as tools, and its writing commands as the tools named <instance>_write. A tool that answers %q waits for the core's start: call it again in a few seconds.", o.App, o.Root, Starting),
+		// The client's roots are asked at its start and on each change, beside
+		// the protocol: the SDK runs these on its read of the connection.
+		InitializedHandler:      func(_ context.Context, req *sdk.InitializedRequest) { go d.askRoots(req.Session) },
+		RootsListChangedHandler: func(_ context.Context, req *sdk.RootsListChangedRequest) { go d.askRoots(req.Session) },
+		Instructions:            fmt.Sprintf("%s's core in %s, its read-only commands as tools, and its writing commands as the tools named <instance>_write. A tool that answers %q waits for the core's start: call it again in a few seconds.", o.App, o.Root, Starting),
 	})
 	err := o.CatalogErr
 	var tools []Tool
@@ -266,12 +274,14 @@ func (d *door) supervise(ctx context.Context) {
 			}
 			if !reached || inFlight || st.Health.Pid != pid { // a core the door has not leased yet
 				d.setCame(Came(inFlight && spawned, reached))
+				d.unsent()
 			}
 			reached, pid = true, st.Health.Pid
 			leased, inFlight, spawned = true, false, false
 			d.leased.Store(true)
 			d.inFlight.Store(false)
 			d.fail("")
+			d.sendRoots()
 		case Fail:
 			d.fail("the core ended at its start; it said:\n" + st.Died)
 			inFlight = false

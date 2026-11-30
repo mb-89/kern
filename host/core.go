@@ -127,7 +127,9 @@ type Core struct {
 	sessions map[string]time.Time
 	// guidance is each leased session's guidance record: a note's name to
 	// the digest of its text (guidance.go).
-	guidance   map[string]map[string]string
+	guidance map[string]map[string]string
+	// roots are each leased session's roots, absolute paths (roots.go).
+	roots      map[string][]string
 	emptySince time.Time
 	lastEvent  time.Time
 	beats      map[string]time.Time
@@ -198,7 +200,7 @@ func Serve(o Options) (*Core, error) {
 		o: o, ix: ix, pid: os.Getpid(), start: o.Clock.Now(), comps: comps,
 		declared: map[string]*index.Component{}, attached: map[string]chan struct{}{},
 		writer: map[string]string{}, types: map[string]map[string]reflect.Type{}, placed: map[string]bool{},
-		sessions: map[string]time.Time{}, guidance: map[string]map[string]string{}, beats: map[string]time.Time{}, prev: map[string]uint64{}, calls: map[string]runningCall{},
+		sessions: map[string]time.Time{}, guidance: map[string]map[string]string{}, roots: map[string][]string{}, beats: map[string]time.Time{}, prev: map[string]uint64{}, calls: map[string]runningCall{},
 		done: make(chan struct{}), ended: make(chan struct{}), hooks: map[string]index.CommandInfo{},
 	}
 	for _, h := range o.Wiring.Hooks {
@@ -227,6 +229,9 @@ func Serve(o Options) (*Core, error) {
 		}
 	}
 	if err := c.guidanceFamily(); err != nil {
+		return nil, fmt.Errorf("kern serve: %w", err)
+	}
+	if err := c.rootsName(); err != nil {
 		return nil, fmt.Errorf("kern serve: %w", err)
 	}
 	if c.bus, err = bus.StartWith(instances, o.ReplyWait, o.ReplyDefault, o.Clock.Now); err != nil {
@@ -365,6 +370,10 @@ func (c *Core) get(m *nats.Msg) {
 	}
 	if session, ok := guidanceSession(name); ok {
 		c.readGuidance(m, name, session)
+		return
+	}
+	if name == RootsName {
+		c.readRoots(m)
 		return
 	}
 	snap := c.ix.Snapshot()
@@ -571,6 +580,7 @@ func (c *Core) hold(session string, end bool) time.Time {
 	if end {
 		delete(c.sessions, session)
 		delete(c.guidance, session)
+		delete(c.roots, session)
 		if len(c.sessions) == 0 {
 			c.emptySince = now
 		}

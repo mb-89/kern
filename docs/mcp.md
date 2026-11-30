@@ -30,6 +30,14 @@ launcher, since its working directory need not be the checkout.
   structured content `{"error": "starting", "message", "remedy"}`, while a start is in flight.
   The other kinds are `failed` (the core ended at its start, with what it said, or none runs and
   none starts), `no-checkout` and `command-failed`.
+- **The client's roots.** A client that declares the roots capability at the legacy `initialize`
+  is asked `roots/list` once it says `notifications/initialized`, and again on each
+  `notifications/roots/list_changed`. The door reads each `file://` URI as its path
+  (`mcp.RootPath`: `file:///C:/w` reads `C:\w` on Windows) and leaves out any other. Where its core
+  takes roots (`mcp.RootsCore`, as `mcp.Host` does), it writes them to the core's name `mcp/roots`
+  (`call.core.roots`, [the host](host.md)) once its lease stands, and again to a core it starts
+  anew; a core that takes none is never asked. A client without the capability is not asked, and
+  so the handshake of 2026-07-28, which deprecates roots (SEP-2577): its session adds no roots.
 - **It never exits early.** Without a root folder or a path to its own binary it serves all the
   same, and every call answers `failed` with why; only EOF ends it.
 - **Long answers come in pages** of at most 45,000 bytes (`mcp.PageLimit`), below a host's cut at
@@ -83,6 +91,8 @@ launcher, since its working directory need not be the checkout.
 - **Tests.** `mcp/door_test.go` drives the door with a fake client, JSON-RPC lines over pipes,
   against a fake core, and `mcp/step_test.go` holds `mcp.Next`'s table. The one contract test with the SDK's own client runs against the built
   binary and the real core: SE's `components/cmd/se/mcp_test.go`.
+  `mcp/roots_test.go` holds the roots: the fake client against the fake core, and the SDK's
+  client through the door to the real core in the process, whose `mcp/roots` a reader finds.
 
 ### Served outputs
 
