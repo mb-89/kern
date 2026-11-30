@@ -105,7 +105,7 @@ watches for, the input keys an answer must carry equal, and how long to wait, up
 
 ## Writes: filled templates only
 
-The component files an issue and comments on one, and only from a filled template that the
+The component files an issue, comments on one, opens a pull request and updates one, and only from a filled template that the
 application's template component made and accepts: a write takes the filled template as that
 component answered it, never a title, a body or fields kern checks itself. Before anything reaches
 GitHub the write verb asks, on its request port `template-accept` (kern's docs/components.md "Filled
@@ -117,52 +117,39 @@ through the MCP door, a script through a command, another component through the 
 |---|---|---|
 | `issue-create` | `github.issue-create`, `{"owner", "repo", "labels"?, "filled"}` | `github.written` |
 | `issue-comment` | `github.issue-comment`, `{"owner", "repo", "number", "filled"}` | `github.written` |
+| `pull-create` | `github.pull-create`, `{"owner", "repo", "head", "base", "draft"?, "filled"}` | `github.written` |
+| `pull-update` | `github.pull-update`, `{"owner", "repo", "number", "filled"}` | `github.written` |
 
 - **`github.written`** is `{"repo", "number", "url", "read", "via", "data"}`: the issue filed or
   commented on, the link to what was written, when, through which backend, and GitHub's answer.
 - **No free text.** A request with any other key, a `body`, a `title`, a `template` or `fields`
-  among them, is refused before the template component is asked.
+  among them, is refused before the template component is asked. `NewPull` and `PullEdit` keep
+  their fields `Title` and `Body` only as names, marked `Deprecated: use Filled`, until kern's next
+  major ([docs/upgrading.md](../../docs/upgrading.md) "kern 5"); a pull request's request that sets
+  `title` or `body` is refused, naming `filled`.
 - **The gate.** The verb asks `template-accept` with `{"target", "filled"}`: the target is
-  `github issue-create` or `github issue-comment`, no template is required, and `filled` is the
+  `github issue-create`, `github issue-comment`, `github pull-create` or `github pull-update`, no
+  template is required, and `filled` is the
   value as the write was handed it. A refusal of `accept` is the verb's error, naming the template
   to fill, and nothing reaches GitHub; so is an answer that holds no document or names the value
-  free, and, for an issue, one without a title.
+  free, and, for an issue and a pull request opened, one without a title.
 - **Unbound.** The application's wiring binds the port to its template component's verb
   `accept`, `"github.template-accept" = "<instance>.accept"`. Left unbound, the component starts
   and every write is refused, naming that binding.
-- **The token and the proxy** post to REST (`POST /repos/<owner>/<repo>/issues`, `.../issues/<n>/comments`),
+- **The token and the proxy** post to REST (`POST /repos/<owner>/<repo>/issues`, `.../issues/<n>/comments`,
+  `.../pulls`, and `PATCH .../pulls/<n>`),
   waiting out the pace and bounded by `RequestWait` on the clock, as a read is. A rate limit
   refuses a write before GitHub takes it, so it is sent again, four times at most.
 - **The relay** runs the write as a [step](#the-verb-step-a-write-tool-through-the-relay) of the
   session's own tool: `issue_write` with `method = "create"`, or `add_issue_comment`, with the
-  accepted title and document.
-
-## Pull requests: opened and updated as they stand
-
-The component opens a pull request and updates one, through the verbs `pull-create` and
-`pull-update`. They take the title and the body as they stand. Unlike `issue-create` and
-`issue-comment`, they ask the template component nothing: an application's delivery writes a pull
-request's description from its own report, as SE's Go delivery does. No command and no door tool
-calls them, so an agent host never writes free text through them. Only another component asks them.
-
-| verb | asks | answers |
-|---|---|---|
-| `pull-create` | `github.pull-create`, `{"owner", "repo", "head", "base", "title", "body", "draft"?}` | `github.written` |
-| `pull-update` | `github.pull-update`, `{"owner", "repo", "number", "title"?, "body"?}` | `github.written` |
-
-- **What they refuse.** Any other key is refused, a `labels` or a `state` among them. So is a
-  `pull-create` without the owner, the repository, the head, the base or a title. So is a
-  `pull-update` that sets neither a title nor a body, or sets an empty title. Nothing reaches GitHub
-  for any of them.
-- **The token and the proxy** send `POST /repos/<owner>/<repo>/pulls` and
-  `PATCH /repos/<owner>/<repo>/pulls/<n>`. They pace, bound and retry a rate limit as a write does
-  ([Writes](#writes-filled-templates-only)). `pull-update` sends only the fields the request sets.
-- **The relay** runs the write as a [step](#the-verb-step-a-write-tool-through-the-relay) of the
-  session's own tool: `create_pull_request` with `owner`, `repo`, `title`, `head`, `base`, `body` and
-  `draft` where it is set, or `update_pull_request` with `pullNumber` and the fields the request
-  sets. A body over `MatchTextMax` takes no part in matching the session's answer.
-- **The answer** is the pull request's number and link, read from REST's `number` and `html_url`
-  or from the tool's `url`.
+  accepted title and document; `create_pull_request` with `owner`, `repo`, the accepted title,
+  `head`, `base`, the accepted document as `body` and `draft` where it is set; or
+  `update_pull_request` with `pullNumber`, the accepted document as `body` and its title where the
+  template answers one. A body over `MatchTextMax` takes no part in matching the session's answer.
+- **A pull request's update** sets the accepted document as the body, and the title only where the
+  template answers one: a filled template without a title leaves the title as it stands.
+- **The answer** of a pull write is the pull request's number and link, read from REST's `number`
+  and `html_url` or from the tool's `url`.
 
 ### The commands, and the door's writing tool
 
@@ -196,7 +183,7 @@ answer, never one asked before it.
 | `open-list` | `{"owner", "repo"}` | the repository's open issues and open pull requests, every page of each ([Open lists](#open-lists)) |
 | `step` | `github.step` | `github.step-answer`, the tool's answer |
 | `issue-create`, `issue-comment` | a filled template the template component accepts ([Writes](#writes-filled-templates-only)) | `github.written` |
-| `pull-create`, `pull-update` | a pull request's head, base, title and body, as they stand ([Pull requests](#pull-requests-opened-and-updated-as-they-stand)) | `github.written` |
+| `pull-create`, `pull-update` | a pull request's head and base or number, and a filled template the template component accepts ([Writes](#writes-filled-templates-only)) | `github.written` |
 
 `state` is `open` (the default), `closed` or `all`; `labels` lists issues alone, since GitHub
 lists pull requests by none. A list read keeps the issues, not the pull requests GitHub's issues
@@ -315,7 +302,7 @@ application's suite; the given `the open lists are read` reads them. It opens pu
 (`githubtest.NewPull`) and updates it or pull request 2, so a reader of `pull-create` and
 `pull-update` is met there too. Its given `the session answers the step` answers
 `create_pull_request` and `update_pull_request` as GitHub's MCP server does, with the pull
-request's link.
+request's link. Both starts answer `template-accept` as `githubtest.Accept` does.
 An application meets its readers of the component's names against it, `githubtest.Module(t).Meet(pool)`,
 and loads it in its wiring's check (`kerntest.Check`, `kerntest.CheckShared`), so it never fakes the
 component; `githubtest.NewServer(t)` names what the server took (`Posted`, a PATCH prefixed

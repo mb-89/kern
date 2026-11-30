@@ -324,8 +324,12 @@ func Accept(req any) (any, error) {
 // issue_read of an issue with its number and the title Title,
 // create_pull_request and update_pull_request with the pull request's id and
 // link, as GitHub's MCP server answers them (pull request NewPull opened),
-// any other tool with its input. A step no answer reaches fails within 10s, not 60m.
+// any other tool with its input. Its template-accept answers as Accept does,
+// as the token's start does. A step no answer reaches fails within 10s, not 60m.
 func Session(f *kerntest.Fake) error {
+	if err := f.Answer(filled.Port, Accept); err != nil {
+		return err
+	}
 	for k, v := range map[string]string{"backend": github.Relay, "step-wait": "10s"} {
 		if err := f.Config(k, v); err != nil {
 			return err

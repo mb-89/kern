@@ -1,31 +1,47 @@
 # What a puller's tests expect of the pull request writes it relies on (docs/tests.md "Expectations"):
-# an application's delivery, which opens its pull request and updates its description, met against
-# githubtest's fake REST server and, once the session answers the step, against the relay. owner and
-# repo are placeholders; both verbs write, so the hot test never meets them, and the file lies in
-# testdata, out of the checkout's pool.
+# an application's delivery, which opens its pull request and updates its description from a filled
+# template, met against githubtest's fake REST server and, once the session answers the step, against
+# the relay. owner and repo are placeholders; both verbs write, so the hot test never meets them, and
+# the file lies in testdata, out of the checkout's pool.
 
-# Opening a pull request from a branch into main answers the pull request opened, NewPull, and its link.
+# Opening a pull request from a branch into main from a filled template answers the pull request
+# opened, NewPull, and its link.
 [[expect]]
 name = "github.pull-create"
 request = "open"
-ask = { owner = "owner", repo = "repo", head = "a-branch", base = "main", title = "a pull request", body = "a field report" }
+ask = { owner = "owner", repo = "repo", head = "a-branch", base = "main", filled = { template = "report", title = "a pull request", document = "a field report" } }
 answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3", via = "token" }
 exact = ["ask", "answer.repo", "answer.number", "answer.url"]
 
-# Updating the body of pull request 3 answers the pull request and its link.
+# Updating the body of pull request 3 from a filled template without a title answers the pull
+# request and its link.
 [[expect]]
 name = "github.pull-update"
 request = "update"
-ask = { owner = "owner", repo = "repo", number = 3, body = "the field report again" }
+ask = { owner = "owner", repo = "repo", number = 3, filled = { template = "report", document = "the field report again" } }
 answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3", via = "token" }
 exact = ["ask", "answer.repo", "answer.number", "answer.url"]
+
+# A free title beside the filled template is refused, and nothing reaches GitHub.
+[[expect]]
+name = "github.pull-create"
+request = "open"
+ask = { owner = "owner", repo = "repo", head = "a-branch", base = "main", title = "a pull request", filled = { template = "report", title = "a pull request", document = "a field report" } }
+refused = true
+
+# A free body beside the filled template is refused, and nothing reaches GitHub.
+[[expect]]
+name = "github.pull-update"
+request = "update"
+ask = { owner = "owner", repo = "repo", number = 3, body = "the field report again", filled = { template = "report", document = "the field report again" } }
+refused = true
 
 # Through the relay, once the session answers the step, opening a draft answers the same pull request.
 [[expect]]
 name = "github.pull-create"
 request = "open"
 given = "the session answers the step"
-ask = { owner = "owner", repo = "repo", head = "a-branch", base = "main", title = "a pull request", body = "a field report", draft = true }
+ask = { owner = "owner", repo = "repo", head = "a-branch", base = "main", draft = true, filled = { template = "report", title = "a pull request", document = "a field report" } }
 answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3", via = "relay" }
 exact = ["ask", "answer.repo", "answer.number", "answer.url", "answer.via"]
 
@@ -34,6 +50,14 @@ exact = ["ask", "answer.repo", "answer.number", "answer.url", "answer.via"]
 name = "github.pull-update"
 request = "update"
 given = "the session answers the step"
-ask = { owner = "owner", repo = "repo", number = 3, title = "a new title", body = "the field report again" }
+ask = { owner = "owner", repo = "repo", number = 3, filled = { template = "report", title = "a new title", document = "the field report again" } }
 answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3", via = "relay" }
 exact = ["ask", "answer.repo", "answer.number", "answer.url", "answer.via"]
+
+# Through the relay, a free title is refused, and the session is asked no step.
+[[expect]]
+name = "github.pull-update"
+request = "update"
+given = "the session answers the step"
+ask = { owner = "owner", repo = "repo", number = 3, title = "a new title", filled = { template = "report", title = "a new title", document = "the field report again" } }
+refused = true

@@ -97,3 +97,20 @@ kern is pinned by `<go.mod>`'s `require` line: change it, then
 - **Check:** `grep -cE '^require kern/v4 v4\.|^\s+kern/v4 v4\.' <go.mod>` prints `1`,
   `grep -c incompatible <go.mod>` prints `0`, and `git grep -nE '"kern/[^v]' -- '*.go'` prints
   nothing.
+
+## kern 5
+
+Planned: what kern's next major removes. Until it is released, each name below stands, marked
+`Deprecated:`, and the section holds the steps a consumer can take now.
+
+### The pull verbs' free title and body go
+
+- **Change:** `github.NewPull` and `github.PullEdit` lose their fields `Title` and `Body`, marked
+  `Deprecated: use Filled` since kern 4.12 (components/github/README.md "Writes: filled templates
+  only"). Since 4.12 the verbs `pull-create` and `pull-update` already refuse a request that sets
+  `title` or `body`, and take the filled template as `filled`, as `issue-create` does.
+- **Steps:** pass the pull request's filled template, as the application's template component
+  answered it, as `filled`, and set no `Title` or `Body`; bind `github.template-accept` to the
+  template component's `accept` where the wiring does not yet.
+- **Check:** `git grep -nE '(NewPull|PullEdit)\{[^}]*(Title|Body)|\.(Title|Body) = ' -- '*.go'`
+  names no field of `NewPull` or `PullEdit`, and `go build ./...` passes.
