@@ -3,7 +3,7 @@ package mcp
 import (
 	"fmt"
 	"net/url"
-	"path/filepath"
+	"path"
 	"runtime"
 	"strings"
 	"sync"
@@ -102,9 +102,9 @@ func RootPath(uri string, windows bool) (string, bool) {
 		if !strings.HasPrefix(u.Path, "/") {
 			return "", false
 		}
-		return filepath.Clean(u.Path), true
+		return path.Clean(u.Path), true
 	}
-	p := u.Path
+	p := u.Path // the Windows case builds its path by hand, so it reads the same on every system
 	switch {
 	case u.Host != "" && u.Host != "localhost":
 		p = `\\` + u.Host + strings.ReplaceAll(p, "/", `\`)

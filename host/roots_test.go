@@ -1,6 +1,7 @@
 package host_test
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -46,21 +47,23 @@ func TestTheRootsNameHoldsEachLeasedSessionsFolders(t *testing.T) {
 	}
 	ask(t, client, host.LeaseSubject, host.Lease{Session: "a"}, &lease)
 	ask(t, client, host.LeaseSubject, host.Lease{Session: "b"}, &lease)
+	dir := t.TempDir()
+	one, two, three := filepath.Join(dir, "one"), filepath.Join(dir, "two"), filepath.Join(dir, "three")
 
 	var rec host.RootsRecord
-	ask(t, client, host.RootsSubject, host.Roots{Session: "a", Roots: []string{"/w/two", "/w/one"}}, &rec)
-	if rec.Error != "" || !reflect.DeepEqual(rec.Roots, []string{"/w/one", "/w/two"}) {
+	ask(t, client, host.RootsSubject, host.Roots{Session: "a", Roots: []string{two, one}}, &rec)
+	if rec.Error != "" || !reflect.DeepEqual(rec.Roots, []string{one, two}) {
 		t.Fatalf("call.core.roots answers %+v, and wants both of a's folders, sorted", rec)
 	}
-	ask(t, client, host.RootsSubject, host.Roots{Session: "b", Roots: []string{"/w/two", "/w/three"}}, &rec)
+	ask(t, client, host.RootsSubject, host.Roots{Session: "b", Roots: []string{two, three}}, &rec)
 	v, paths := rootsRead(t, c)
-	if want := []string{"/w/one", "/w/three", "/w/two"}; !v.Provided || !reflect.DeepEqual(paths, want) {
+	if want := []string{one, three, two}; !v.Provided || !reflect.DeepEqual(paths, want) {
 		t.Fatalf("%s holds %v, and wants %v", host.RootsName, paths, want)
 	}
 
 	// A write takes the place of the session's last one.
 	ask(t, client, host.RootsSubject, host.Roots{Session: "a", Roots: []string{}}, &rec)
-	if _, paths := rootsRead(t, c); !reflect.DeepEqual(paths, []string{"/w/three", "/w/two"}) {
+	if _, paths := rootsRead(t, c); !reflect.DeepEqual(paths, []string{three, two}) {
 		t.Fatalf("%s holds %v once a wrote none, and wants b's alone", host.RootsName, paths)
 	}
 
@@ -80,11 +83,12 @@ func TestTheRootsRefuseWhatWouldNotEnd(t *testing.T) {
 		Error string `json:"error"`
 	}
 	ask(t, client, host.LeaseSubject, host.Lease{Session: "s1"}, &lease)
+	w := t.TempDir()
 	for _, tc := range []struct {
 		body any
 		want string
 	}{
-		{host.Roots{Session: "s9", Roots: []string{"/w"}}, "holds no lease"},
+		{host.Roots{Session: "s9", Roots: []string{w}}, "holds no lease"},
 		{map[string]string{}, `no {"session_id": <id>`},
 		{host.Roots{Session: "s1", Roots: []string{"file:///w"}}, "no absolute path"},
 		{host.Roots{Session: "s1", Roots: []string{""}}, "no absolute path"},
