@@ -1,0 +1,29 @@
+# What a lister's tests expect of the open lists it relies on (docs/tests.md "Expectations"): an
+# application's reader of the verbs open-list, issue-list and pull-list, met against githubtest's fake REST server, which holds the placeholder
+# repository owner/repo with one open issue, 1, and one open pull request, 2. It lies in testdata,
+# out of the checkout's pool, so the hot test never meets it against a real home's open lists.
+
+# The open issues of owner/repo are issue 1 alone: the pull request GitHub's issues list also holds
+# is not among them.
+[[expect]]
+name = "github.issue-list"
+request = "issues"
+ask = { owner = "owner", repo = "repo", state = "open" }
+answer = { repo = "owner/repo", state = "open", read = "2026-11-22T09:00:00Z", data = [{ number = 1, title = "a title" }] }
+exact = ["ask", "answer.repo", "answer.state", "answer.data[].number"]
+
+# The open pull requests of owner/repo are pull request 2 alone.
+[[expect]]
+name = "github.pull-list"
+request = "pulls"
+ask = { owner = "owner", repo = "repo", state = "open" }
+answer = { repo = "owner/repo", state = "open", read = "2026-11-22T09:00:00Z", data = [{ number = 2, title = "a pull request" }] }
+exact = ["ask", "answer.repo", "answer.state", "answer.data[].number"]
+
+# What is open in owner/repo, after the cheap check: issue 1 and pull request 2.
+[[expect]]
+name = "github.open-list"
+request = "open"
+ask = { owner = "owner", repo = "repo" }
+answer = { repo = "owner/repo", read = "2026-11-22T09:00:00Z", checked = "2026-11-22T09:00:00Z", issues = [{ number = 1 }], pulls = [{ number = 2 }] }
+exact = ["ask", "answer.repo", "answer.issues[].number", "answer.pulls[].number"]

@@ -1,6 +1,10 @@
 package githubtest_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,5 +102,98 @@ exact = ["ask", "answer.repo", "answer.number"]`, 1)
 	}
 	if err := githubtest.Module(t).Meet(pool); err == nil || !strings.Contains(err.Error(), `unmet: name "github.issue-create"`) || !strings.Contains(err.Error(), wrong) {
 		t.Fatalf("a reader that expects issue 2 filed is met: %v", err)
+	}
+}
+
+// lister is an application's reader of the open lists, as SE's work queue
+// reads them: it asks open-list, issue-list and pull-list and reads the
+// family open-lists, and knows nothing else of the component that answers
+// (testdata/lister.expect.toml).
+var lister = index.Declare("lister", "Lists what is open.",
+	index.Request[map[string]any, map[string]any]("open", "Lists what is open in a repository."),
+	index.Request[map[string]any, map[string]any]("issues", "Lists a repository's issues."),
+	index.Request[map[string]any, map[string]any]("pulls", "Lists a repository's pull requests."),
+	index.Derived("count", 0, "How many repositories' open lists stand.", func(in listerIn) (int, error) { return len(in.Opens), nil }),
+)
+
+type listerIn struct {
+	Opens map[string]map[string]any `index:"opens"`
+}
+
+// An application's reader of the open lists is met against githubtest.Module:
+// the cheap check and every page of the open issue and pull lists answer
+// issue 1 alone and pull request 2 alone, so no expectation of the three
+// verbs stays pending.
+func TestAReaderOfTheOpenListsIsMetAgainstTheModule(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join("testdata", "lister.expect.toml")
+	pool, err := kerntest.ReadPoolSince(nil, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"github.open-list", "github.issue-list", "github.pull-list"} {
+		if len(pool[name]) == 0 {
+			t.Fatalf("the lister expects nothing of %s", name)
+		}
+	}
+	pending, err := githubtest.Module(t).MeetPending(pool)
+	if err != nil || len(pending) > 0 {
+		t.Fatalf("the module meets the lister's expectations: %v, pending %v", err, pending)
+	}
+}
+
+// The fake REST server pages each list route as GitHub does: per_page items
+// from page, a Link to the next page where one follows, and an ETag that an
+// unchanged page answers 304 to; the issues list holds the pull request too.
+func TestTheServerPagesItsListsWithETags(t *testing.T) {
+	t.Parallel()
+	srv := githubtest.NewServer(t)
+	get := func(path, etag string) (int, string, string, string) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body), resp.Header.Get("Link"), resp.Header.Get("ETag")
+	}
+	numbers := func(body string) []int {
+		t.Helper()
+		var items []struct{ Number int }
+		if err := json.Unmarshal([]byte(body), &items); err != nil {
+			t.Fatalf("%q: %v", body, err)
+		}
+		var out []int
+		for _, i := range items {
+			out = append(out, i.Number)
+		}
+		return out
+	}
+	code, body, link, etag := get("/repos/owner/repo/issues?state=open&per_page=1&page=1", "")
+	if code != http.StatusOK || fmt.Sprint(numbers(body)) != "[2]" || !strings.Contains(link, "page=2") || !strings.Contains(link, `rel="next"`) || etag == "" {
+		t.Fatalf("page 1 of the open issues: %d %s, Link %q, ETag %q", code, body, link, etag)
+	}
+	if code, body, link, _ = get("/repos/owner/repo/issues?state=open&per_page=1&page=2", ""); code != http.StatusOK || fmt.Sprint(numbers(body)) != "[1]" || link != "" {
+		t.Fatalf("page 2 of the open issues: %d %s, Link %q", code, body, link)
+	}
+	if code, _, _, _ = get("/repos/owner/repo/issues?state=open&per_page=1&page=1", etag); code != http.StatusNotModified {
+		t.Fatalf("an unchanged page with its ETag answers %d, want 304", code)
+	}
+	if code, body, _, _ = get("/repos/owner/repo/issues?state=all&sort=updated&direction=desc&per_page=1", ""); code != http.StatusOK || fmt.Sprint(numbers(body)) != "[2]" {
+		t.Fatalf("the cheap check: %d %s, want the pull request updated last", code, body)
+	}
+	if code, body, _, _ = get("/repos/owner/repo/pulls?state=closed&per_page=100&page=1", ""); code != http.StatusOK || body != "[]" {
+		t.Fatalf("the closed pull requests: %d %s, want none", code, body)
+	}
+	if code, _, _, _ = get("/repos/owner/repo/issues?since=2026-11-01T00:00:00Z", ""); code != http.StatusNotFound {
+		t.Fatalf("a list filter the fake does not answer: %d, want 404", code)
 	}
 }

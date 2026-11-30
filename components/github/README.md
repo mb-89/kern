@@ -278,7 +278,10 @@ each step it stands in its outbox as the session's tool would (`kerntest.Module.
 
 `githubtest` exports this module to applications: `githubtest.Module(t)` is the component's
 `kerntest.Module` reaching a fake REST server of its own, which holds the placeholder repository
-`owner/repo` (its issue 1 and its comment) and takes the issue and the comment a write files.
+`owner/repo` (its open issue 1 and its comment, its open pull request 2) and takes the issue and
+the comment a write files. It answers the issue and pull lists as GitHub does, every page with its
+`Link` and ETag, the issues list holding the pull request too, and the open list's cheap check, so
+a reader of `open-list`, `issue-list` and `pull-list` is met in the application's suite.
 An application meets its readers of the component's names against it, `githubtest.Module(t).Meet(pool)`,
 and loads it in its wiring's check (`kerntest.Check`, `kerntest.CheckShared`), so it never fakes the
 component; `githubtest.NewServer(t)` names what the server took (`Posted`), and
