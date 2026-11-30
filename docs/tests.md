@@ -173,7 +173,8 @@ world.
   and the normal suite meets the same pool against the module's fake service
   (`Module.Meet`, `kerntest.Check`).
 - **A hot run writes nothing.** A claim marked `writes = true`, a verb that writes to the outside
-  thing (the GitHub component's `step`, `issue-create` and `issue-comment`), is met by the normal
+  thing (the GitHub component's `step`, `issue-create`, `issue-comment`, `pull-create` and
+  `pull-update`), is met by the normal
   suite against the fake service alone: `Hot.Meet` skips it, so no hot run files an issue or
   posts a comment, and no recording stands for it.
 - **A recording** stands beside its reader's expectation file, `<file>.recorded.json` beside

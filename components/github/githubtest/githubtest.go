@@ -31,12 +31,14 @@ import (
 // Owner and Repo are the placeholder repository a reader's expectation
 // names, which the fake REST server holds: its issue 1, titled Title, with
 // one comment, its pull request 2, titled PullTitle, both open, and the
-// issue and the comment a write files there.
+// issue and the comment a write files there. A pull request it opens is
+// number NewPull; pull-update updates it or pull request 2.
 const (
 	Owner     = "owner"
 	Repo      = "repo"
 	Title     = "a title"
 	PullTitle = "a pull request"
+	NewPull   = 3
 )
 
 // Read is the time every read and write of Module is answered at.
@@ -70,10 +72,30 @@ func NewServer(t testing.TB) *Server {
 		"/repos/" + home + "/issues":            `{"number": 1, "html_url": "https://github.com/` + home + `/issues/1"}`,
 		"/repos/" + home + "/issues/1/comments": `{"id": 1, "html_url": "https://github.com/` + home + `/issues/1#issuecomment-1"}`,
 	}
+	// updated are the pull requests a PATCH updates, each answered with the
+	// title and the body it was sent, as GitHub answers the pull request.
+	updated := map[string]int{
+		"/repos/" + home + "/pulls/2":                    2,
+		fmt.Sprintf("/repos/%s/pulls/%d", home, NewPull): NewPull,
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		if r.URL.RawQuery != "" {
 			path += "?" + r.URL.RawQuery
+		}
+		if r.Method == http.MethodPatch {
+			data, _ := io.ReadAll(r.Body)
+			s.mu.Lock()
+			s.posted = append(s.posted, "PATCH "+path+" "+string(data))
+			s.mu.Unlock()
+			n, ok := updated[path]
+			var edit map[string]any
+			if !ok || json.Unmarshal(data, &edit) != nil {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			fmt.Fprint(w, updatedPullJSON(home, n, edit))
+			return
 		}
 		if r.Method == http.MethodPost {
 			data, _ := io.ReadAll(r.Body)
@@ -81,6 +103,9 @@ func NewServer(t testing.TB) *Server {
 			s.posted = append(s.posted, path+" "+string(data))
 			s.mu.Unlock()
 			answer, ok := created[path]
+			if path == "/repos/"+home+"/pulls" {
+				answer, ok = createdPullJSON(home, data)
+			}
 			if !ok {
 				w.WriteHeader(http.StatusNotFound)
 				return
@@ -122,6 +147,39 @@ func issueJSON(home string) string {
 
 func pullJSON(home string) string {
 	return fmt.Sprintf(`{"number": 2, "title": %q, "state": "open", "html_url": "https://github.com/%s/pull/2", "user": {"login": %q}, "updated_at": "2026-11-22T08:00:00Z"}`, PullTitle, home, Owner)
+}
+
+// createdPullJSON is GitHub's answer to opening a pull request: number
+// NewPull, with the title, head, base and body it was sent; a request
+// without a title, a head or a base is no pull request.
+func createdPullJSON(home string, data []byte) (string, bool) {
+	var p struct {
+		Title string `json:"title"`
+		Head  string `json:"head"`
+		Base  string `json:"base"`
+		Body  string `json:"body"`
+		Draft bool   `json:"draft"`
+	}
+	if err := json.Unmarshal(data, &p); err != nil || p.Title == "" || p.Head == "" || p.Base == "" {
+		return "", false
+	}
+	out, _ := json.Marshal(map[string]any{"number": NewPull, "state": "open", "title": p.Title, "body": p.Body, "draft": p.Draft,
+		"html_url": fmt.Sprintf("https://github.com/%s/pull/%d", home, NewPull), "head": map[string]any{"ref": p.Head}, "base": map[string]any{"ref": p.Base}})
+	return string(out), true
+}
+
+// updatedPullJSON is GitHub's answer to updating pull request n: its title
+// and body as the edit sets them, else as they stood.
+func updatedPullJSON(home string, n int, edit map[string]any) string {
+	pull := map[string]any{"number": n, "state": "open", "title": PullTitle, "body": "",
+		"html_url": fmt.Sprintf("https://github.com/%s/pull/%d", home, n)}
+	for _, k := range []string{"title", "body"} {
+		if v, ok := edit[k]; ok {
+			pull[k] = v
+		}
+	}
+	out, _ := json.Marshal(pull)
+	return string(out)
 }
 
 func pullAsIssueJSON(home string) string {
@@ -185,7 +243,8 @@ func page(items []string, u *url.URL) (string, string, bool) {
 	return "[" + strings.Join(kept[from:to], ", ") + "]", link, true
 }
 
-// Posted answers each write the server took, as <path> <JSON body>, in order.
+// Posted answers each write the server took, in order: a POST as
+// <path> <JSON body>, a PATCH as PATCH <path> <JSON body>.
 func (s *Server) Posted() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -262,8 +321,10 @@ func Accept(req any) (any, error) {
 
 // Session starts the component on the relay and answers each step it stands
 // in its outbox as the session's GitHub tool would, by a PostToolUse: an
-// issue_read of an issue with its number and the title Title, any other
-// tool with its input. A step no answer reaches fails within 10s, not 60m.
+// issue_read of an issue with its number and the title Title,
+// create_pull_request and update_pull_request with the pull request's id and
+// link, as GitHub's MCP server answers them (pull request NewPull opened),
+// any other tool with its input. A step no answer reaches fails within 10s, not 60m.
 func Session(f *kerntest.Fake) error {
 	for k, v := range map[string]string{"backend": github.Relay, "step-wait": "10s"} {
 		if err := f.Config(k, v); err != nil {
@@ -279,8 +340,13 @@ func Session(f *kerntest.Fake) error {
 			return
 		}
 		var answer any = s.Input
-		if s.Tool == "issue_read" {
+		switch s.Tool {
+		case "issue_read":
 			answer = map[string]any{"number": s.Input["issue_number"], "title": Title}
+		case "create_pull_request":
+			answer = map[string]any{"id": "4003", "url": fmt.Sprintf("https://github.com/%v/%v/pull/%d", s.Input["owner"], s.Input["repo"], NewPull)}
+		case "update_pull_request":
+			answer = map[string]any{"id": "4003", "url": fmt.Sprintf("https://github.com/%v/%v/pull/%v", s.Input["owner"], s.Input["repo"], s.Input["pullNumber"])}
 		}
 		text, _ := json.Marshal(answer)
 		use, _ := json.Marshal(map[string]any{"hook_event_name": github.PostToolUse, "tool_name": "mcp__github__" + s.Tool,

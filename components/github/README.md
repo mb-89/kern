@@ -137,6 +137,33 @@ through the MCP door, a script through a command, another component through the 
   session's own tool: `issue_write` with `method = "create"`, or `add_issue_comment`, with the
   accepted title and document.
 
+## Pull requests: opened and updated as they stand
+
+The component opens a pull request and updates one, through the verbs `pull-create` and
+`pull-update`. They take the title and the body as they stand. Unlike `issue-create` and
+`issue-comment`, they ask the template component nothing: an application's delivery writes a pull
+request's description from its own report, as SE's Go delivery does. No command and no door tool
+calls them, so an agent host never writes free text through them. Only another component asks them.
+
+| verb | asks | answers |
+|---|---|---|
+| `pull-create` | `github.pull-create`, `{"owner", "repo", "head", "base", "title", "body", "draft"?}` | `github.written` |
+| `pull-update` | `github.pull-update`, `{"owner", "repo", "number", "title"?, "body"?}` | `github.written` |
+
+- **What they refuse.** Any other key is refused, a `labels` or a `state` among them. So is a
+  `pull-create` without the owner, the repository, the head, the base or a title. So is a
+  `pull-update` that sets neither a title nor a body, or sets an empty title. Nothing reaches GitHub
+  for any of them.
+- **The token and the proxy** send `POST /repos/<owner>/<repo>/pulls` and
+  `PATCH /repos/<owner>/<repo>/pulls/<n>`. They pace, bound and retry a rate limit as a write does
+  ([Writes](#writes-filled-templates-only)). `pull-update` sends only the fields the request sets.
+- **The relay** runs the write as a [step](#the-verb-step-a-write-tool-through-the-relay) of the
+  session's own tool: `create_pull_request` with `owner`, `repo`, `title`, `head`, `base`, `body` and
+  `draft` where it is set, or `update_pull_request` with `pullNumber` and the fields the request
+  sets. A body over `MatchTextMax` takes no part in matching the session's answer.
+- **The answer** is the pull request's number and link, read from REST's `number` and `html_url`
+  or from the tool's `url`.
+
 ### The commands, and the door's writing tool
 
 `github issue-create --repo OWNER/REPO --filled JSON [--label LABEL]...` and
@@ -169,6 +196,7 @@ answer, never one asked before it.
 | `open-list` | `{"owner", "repo"}` | the repository's open issues and open pull requests, every page of each ([Open lists](#open-lists)) |
 | `step` | `github.step` | `github.step-answer`, the tool's answer |
 | `issue-create`, `issue-comment` | a filled template the template component accepts ([Writes](#writes-filled-templates-only)) | `github.written` |
+| `pull-create`, `pull-update` | a pull request's head, base, title and body, as they stand ([Pull requests](#pull-requests-opened-and-updated-as-they-stand)) | `github.written` |
 
 `state` is `open` (the default), `closed` or `all`; `labels` lists issues alone, since GitHub
 lists pull requests by none. A list read keeps the issues, not the pull requests GitHub's issues
@@ -257,8 +285,8 @@ README "Forbid lists"): the command `gh`, the host `api.github.com`, and the imp
 derivations read whole, the
 name `github.comments`, and the read verbs' requests, `github.issue`, `github.pull`,
 `github.check-runs`, `github.comment-list`, `github.issue-list`, `github.pull-list` and `github.open-list`,
-and the verbs that write, `github.step`, `github.issue-create` and `github.issue-comment`, marked
-`writes = true`. `hot_test.go` meets every expectation the checkout's readers pool under them,
+and the verbs that write, `github.step`, `github.issue-create`, `github.issue-comment`,
+`github.pull-create` and `github.pull-update`, marked `writes = true`. `hot_test.go` meets every expectation the checkout's readers pool under them,
 against the fake REST server in the normal suite and against GitHub itself in its hot test (kern's
 docs/tests.md "Hot tests"), which skips the verbs that write, so no hot run files or comments on
 anything:

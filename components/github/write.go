@@ -138,16 +138,21 @@ func (g *GitHub) writeParts() []index.Part {
 // strict decodes a write's request into a, refusing a key it does not take:
 // a body or a title is free text, which a write never carries.
 func strict(req map[string]any, a any) error {
+	if err := decodeStrict(req, a); err != nil {
+		return fmt.Errorf("%v: a write takes a filled template, never free text", err)
+	}
+	return nil
+}
+
+// decodeStrict decodes a verb's request into a, refusing a key it does not take.
+func decodeStrict(req map[string]any, a any) error {
 	data, err := json.Marshal(req)
 	if err != nil {
 		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(a); err != nil {
-		return fmt.Errorf("%v: a write takes a filled template, never free text", err)
-	}
-	return nil
+	return dec.Decode(a)
 }
 
 type many []string
@@ -318,21 +323,26 @@ func filed(data any) (int, string) {
 	return 0, link
 }
 
-// post sends one write to path, waiting out the pace as a read does, each
-// request bounded by RequestWait on the component's clock; a rate
+// post sends one write to path, as send does, by POST.
+func (c *rest) post(path string, payload any) (any, error) {
+	return c.send(http.MethodPost, path, payload)
+}
+
+// send sends one write to path by method, waiting out the pace as a read
+// does, each request bounded by RequestWait on the component's clock; a rate
 // limit refuses the write before GitHub takes it, so it is sent again, up to
 // attempts times. It answers GitHub's JSON.
-func (c *rest) post(path string, payload any) (any, error) {
+func (c *rest) send(method, path string, payload any) (any, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
 	for attempt := 1; ; attempt++ {
-		if err := c.paced("POST " + path); err != nil {
+		if err := c.paced(method + " " + path); err != nil {
 			return nil, err
 		}
 		ctx, cancel := host.Within(context.Background(), c.clock, RequestWait)
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.api+path, bytes.NewReader(data))
+		req, err := http.NewRequestWithContext(ctx, method, c.api+path, bytes.NewReader(data))
 		if err != nil {
 			cancel()
 			return nil, err
@@ -344,27 +354,27 @@ func (c *rest) post(path string, payload any) (any, error) {
 		resp, err := c.client.Do(req)
 		if err != nil {
 			cancel()
-			return nil, fmt.Errorf("POST %s: %w", path, err)
+			return nil, fmt.Errorf("%s %s: %w", method, path, err)
 		}
 		body, err := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		cancel()
 		if err != nil {
-			return nil, fmt.Errorf("POST %s: %w", path, err)
+			return nil, fmt.Errorf("%s %s: %w", method, path, err)
 		}
 		if resp.StatusCode == http.StatusCreated || resp.StatusCode == http.StatusOK {
 			var v any
 			if err := json.Unmarshal(body, &v); err != nil {
-				return nil, fmt.Errorf("POST %s: the answer is no JSON: %w", path, err)
+				return nil, fmt.Errorf("%s %s: the answer is no JSON: %w", method, path, err)
 			}
 			return v, nil
 		}
 		pace, limited := c.limit(resp)
 		if !limited {
-			return nil, fmt.Errorf("POST %s: %s: %.200s", path, resp.Status, body)
+			return nil, fmt.Errorf("%s %s: %s: %.200s", method, path, resp.Status, body)
 		}
 		if attempt == attempts {
-			return nil, fmt.Errorf("POST %s: %s, rate limited %d times", path, resp.Status, attempts)
+			return nil, fmt.Errorf("%s %s: %s, rate limited %d times", method, path, resp.Status, attempts)
 		}
 		c.mu.Lock()
 		if until := c.clock.Now().Add(pace); until.After(c.until) {
