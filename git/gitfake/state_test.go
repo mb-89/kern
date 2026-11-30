@@ -107,6 +107,37 @@ func TestTheStateFileThePythonFakeWritesAnswersAlike(t *testing.T) {
 	}
 }
 
+// The testdata state keys each commit's tree by the id git gives it, the id the
+// fake answers for <commit>^{tree}: SE's Python fake and kern's agree on it, so
+// the state file stores no id of its own. The tree of a.txt alone is git's
+// 08585692ce06452da6f82ae66b90d98b55536fca.
+func TestTheStateFileKeysEachTreeByGitsTreeID(t *testing.T) {
+	folder := stateCopy(t)
+	data, err := os.ReadFile(filepath.Join(folder, "git-door.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state struct {
+		Commits map[string]struct {
+			Tree string `json:"tree"`
+		} `json:"commits"`
+	}
+	if err := json.Unmarshal(data, &state); err != nil || len(state.Commits) == 0 {
+		t.Fatalf("git-door.json: %v", err)
+	}
+	door := git.FromEnvironment("fake:" + filepath.Join(folder, "git-door.json"))
+	for id, c := range state.Commits {
+		out, err := door.Run(context.Background(), git.Command{Dir: filepath.Join(folder, "repo"), Args: []string{"rev-parse", id + "^{tree}"}})
+		if err != nil || strings.TrimSpace(out) != c.Tree {
+			t.Errorf("commit %s keys its tree %s; git's tree id is %q, %v", id, c.Tree, out, err)
+		}
+	}
+	out, err := door.Run(context.Background(), git.Command{Dir: filepath.Join(folder, "repo"), Args: []string{"rev-parse", "origin/main^{tree}"}})
+	if err != nil || strings.TrimSpace(out) != "08585692ce06452da6f82ae66b90d98b55536fca" {
+		t.Errorf("the tree of a.txt alone is %q, %v; git's is 08585692ce06452da6f82ae66b90d98b55536fca", out, err)
+	}
+}
+
 // runCode runs git through b in dir, answering its output and exit code.
 func runCode(b git.Backend, dir string, args ...string) (string, int) {
 	out, err := b.Run(context.Background(), git.Command{Dir: dir, Args: args})
