@@ -12,6 +12,7 @@ import (
 	"kern/v4/components/github"
 	"kern/v4/components/github/githubtest"
 	"kern/v4/index"
+	"kern/v4/waiting"
 )
 
 // pullWriter is another component that opens and updates a pull request
@@ -41,8 +42,10 @@ var pullWriter = func() *index.Component {
 }()
 
 // pulling starts the component with config beside pullWriter, its ports
-// bound to the verbs pull-create and pull-update.
-func pulling(t *testing.T, o github.Options, config string) (*github.GitHub, *index.Index) {
+// bound to the verbs pull-create and pull-update, and beside the fake
+// template component accept, its port template-accept bound to that
+// component's verb accept.
+func pulling(t *testing.T, o github.Options, config string, accept *acceptor) (*github.GitHub, *index.Index) {
 	t.Helper()
 	g := github.New(o)
 	w, err := index.ParseWiring([]byte(`
@@ -53,15 +56,19 @@ config = { ` + config + ` }
 [instances.puller]
 component = "puller"
 
+[instances.template]
+component = "template"
+
 [wires]
 "github.second" = "built-in"
+"github.template-accept" = "template.accept"
 "puller.open" = "github.pull-create"
 "puller.update" = "github.pull-update"
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ix, err := index.Start(w, g.Component, pullWriter)
+	ix, err := index.Start(w, g.Component, pullWriter, accept.component())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,10 +82,36 @@ var (
 	editedBody = reportBody + "\n## Evidence\n\nthe second delivery\n"
 )
 
+// refusedPulls are pull writes nothing may reach GitHub from: a filled
+// template the template component refuses, and the free title or body the
+// verbs no longer take, each named in the verb's error.
+func refusedPulls() []struct{ command, ask, want string } {
+	free := map[string]any{"template": "report", "document": "not made by fill", "title": "t"}
+	return []struct{ command, ask, want string }{
+		{"pull open", mustJSON(map[string]any{"owner": "owner", "repo": "repo", "head": "a-branch", "base": "main", "filled": free}), "fill template report"},
+		{"pull update", mustJSON(map[string]any{"owner": "owner", "repo": "repo", "number": 3, "filled": free}), "fill template report"},
+		{"pull open", mustJSON(map[string]any{"owner": "owner", "repo": "repo", "head": "a-branch", "base": "main", "title": "t", "filled": fillOf("report", "t", "d")}), `sets "title"`},
+		{"pull open", mustJSON(map[string]any{"owner": "owner", "repo": "repo", "head": "a-branch", "base": "main", "body": "b", "filled": fillOf("report", "t", "d")}), `sets "body"`},
+		{"pull update", mustJSON(map[string]any{"owner": "owner", "repo": "repo", "number": 3, "title": "t", "filled": fillOf("report", "t", "d")}), `sets "title"`},
+		{"pull update", mustJSON(map[string]any{"owner": "owner", "repo": "repo", "number": 3, "body": "", "filled": fillOf("report", "", "d")}), `sets "body"`},
+	}
+}
+
+func mustJSON(v any) string {
+	data, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
+}
+
 // The acceptance: on the token and on the proxy, against githubtest's fake
-// REST server, pull-create opens a pull request from head into base with the
-// title and the body as they stand, and pull-update updates its body alone,
-// by PATCH; each answers the pull request, its link and the backend.
+// REST server, a filled template the template component refuses and a free
+// title or body reach GitHub not at all; then pull-create opens a pull
+// request from head into base with the title and the document the template
+// component accepted, as they stand, and pull-update updates its body alone,
+// by PATCH, from a filled template without a title; each answers the pull
+// request, its link and the backend.
 func TestThePullVerbsOpenAndUpdateOverREST(t *testing.T) {
 	t.Parallel()
 	for _, backend := range []string{github.Token, github.Proxy} {
@@ -105,13 +138,22 @@ func TestThePullVerbsOpenAndUpdateOverREST(t *testing.T) {
 				o.Token, o.Proxy = noToken, proxy
 				config = fmt.Sprintf(`backend = "proxy", api = %q`, api)
 			}
-			g, ix := pulling(t, o, config)
-			ask := map[string]any{"owner": "owner", "repo": "repo", "head": "a-branch", "base": "main", "title": "Pull — as it stands ", "body": reportBody}
+			accept := &acceptor{}
+			g, ix := pulling(t, o, config, accept)
+			for _, c := range refusedPulls() {
+				if _, err := ix.Call(c.command, c.ask); err == nil || !strings.Contains(err.Error(), c.want) {
+					t.Fatalf("%s %s answers %v, and wants %q", c.command, c.ask, err, c.want)
+				}
+			}
+			if sent := srv.Posted(); len(sent) != 0 {
+				t.Fatalf("GitHub was sent %q by refused pull writes, and wants nothing", sent)
+			}
+			ask := map[string]any{"owner": "owner", "repo": "repo", "head": "a-branch", "base": "main", "filled": fillOf("report", "Pull — as it stands ", reportBody)}
 			r, err := ix.Call("pull open", jsonOf(t, ask))
 			if want := "owner/repo#3 https://github.com/owner/repo/pull/3 via " + backend; err != nil || r.Text != want {
 				t.Fatalf("pull-create answers %q, %v, and wants %q", r.Text, err, want)
 			}
-			r, err = ix.Call("pull update", jsonOf(t, map[string]any{"owner": "owner", "repo": "repo", "number": 3, "body": editedBody}))
+			r, err = ix.Call("pull update", jsonOf(t, map[string]any{"owner": "owner", "repo": "repo", "number": 3, "filled": fillOf("report", "", editedBody)}))
 			if want := "owner/repo#3 https://github.com/owner/repo/pull/3 via " + backend; err != nil || r.Text != want {
 				t.Fatalf("pull-update answers %q, %v, and wants %q", r.Text, err, want)
 			}
@@ -120,6 +162,10 @@ func TestThePullVerbsOpenAndUpdateOverREST(t *testing.T) {
 			wantEdit, _ := json.Marshal(map[string]any{"body": editedBody})
 			if len(sent) != 2 || sent[0] != "/repos/owner/repo/pulls "+string(wantOpen) || sent[1] != "PATCH /repos/owner/repo/pulls/3 "+string(wantEdit) {
 				t.Fatalf("GitHub was sent %q, and wants the pull request opened and its body alone updated, byte for byte", sent)
+			}
+			asked := accept.requests()
+			if n := len(asked); n < 2 || asked[n-2].Target != "github pull-create" || asked[n-1].Target != "github pull-update" {
+				t.Fatalf("the template component was asked %+v, and wants github pull-create, then github pull-update", asked)
 			}
 			if g.Outbox() != "" {
 				t.Fatalf("a pull write over REST asked %q, and wants no step", g.Outbox())
@@ -134,22 +180,47 @@ func TestThePullVerbsOpenAndUpdateOverREST(t *testing.T) {
 	}
 }
 
-// The acceptance: through the relay, pull-create is a step of the session's
+// The acceptance: through the relay, a refused filled template and a free
+// title or body stand no step; pull-create is a step of the session's
 // create_pull_request and pull-update of its update_pull_request, each with
-// the title and the body as they stand; githubtest's session answers them as
-// GitHub's MCP server does, and each verb answers the pull request and its
-// link. A body over MatchTextMax takes no part in the match, so the session's
-// copy answers the step though it may differ in a byte.
+// the title and the document the template component accepted, as they
+// stand; githubtest's session answers them as GitHub's MCP server does, and
+// each verb answers the pull request and its link. A body over MatchTextMax
+// takes no part in the match, so the session's copy answers the step though
+// it may differ in a byte.
 func TestThePullVerbsOpenAndUpdateThroughTheRelay(t *testing.T) {
 	t.Parallel()
-	g, ix := pulling(t, github.Options{Clock: &clock{now: nine}, Token: noToken, Cloud: notCloud}, `step-wait = "10s"`)
+	g, ix := pulling(t, github.Options{Clock: &clock{now: nine}, Token: noToken, Cloud: notCloud}, `step-wait = "10s"`, &acceptor{})
 	done := make(chan called, 1)
+	for _, c := range refusedPulls() {
+		go func() {
+			r, err := ix.Call(c.command, c.ask)
+			done <- called{r, err}
+		}()
+		// A write that is not refused stands a step and waits for it: it
+		// fails here, not when the step's wait runs out.
+		var answered called
+		waiting.Until(t, "the refusal or a step", func() bool {
+			select {
+			case answered = <-done:
+				return true
+			default:
+				return g.Outbox() != ""
+			}
+		})
+		if told := g.Outbox(); told != "" {
+			t.Fatalf("%s %s stands %q in the outbox, and wants it refused with no step", c.command, c.ask, told)
+		}
+		if err := answered.err; err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Fatalf("%s %s answers %v, and wants %q", c.command, c.ask, err, c.want)
+		}
+	}
 	go func() {
-		r, err := ix.Call("pull open", jsonOf(t, map[string]any{"owner": "alice", "repo": "demo", "head": "a-branch", "base": "main", "title": "relay-pulls", "body": reportBody, "draft": true}))
+		r, err := ix.Call("pull open", jsonOf(t, map[string]any{"owner": "alice", "repo": "demo", "head": "a-branch", "base": "main", "draft": true, "filled": fillOf("report", "relay-pulls", reportBody)}))
 		done <- called{r, err}
 	}()
 	told := waitOutbox(t, g, "create_pull_request")
-	for _, want := range []string{`"head":"a-branch"`, `"base":"main"`, `"title":"relay-pulls"`, `"draft":true`, `open the pull request "relay-pulls" from a-branch into main in alice/demo`} {
+	for _, want := range []string{`"head":"a-branch"`, `"base":"main"`, `"title":"relay-pulls"`, `"draft":true`, `open the pull request "relay-pulls" from a-branch into main in alice/demo, from template report`} {
 		if !strings.Contains(told, want) {
 			t.Fatalf("the relay tells %q, and wants %s", told, want)
 		}
@@ -163,11 +234,11 @@ func TestThePullVerbsOpenAndUpdateThroughTheRelay(t *testing.T) {
 	}
 
 	go func() {
-		r, err := ix.Call("pull update", jsonOf(t, map[string]any{"owner": "alice", "repo": "demo", "number": 5, "body": editedBody}))
+		r, err := ix.Call("pull update", jsonOf(t, map[string]any{"owner": "alice", "repo": "demo", "number": 5, "filled": fillOf("report", "", editedBody)}))
 		done <- called{r, err}
 	}()
 	told = waitOutbox(t, g, "update_pull_request")
-	if !strings.Contains(told, `"pullNumber":5`) || strings.Contains(told, `"title"`) || !strings.Contains(told, "update pull request alice/demo#5") {
+	if !strings.Contains(told, `"pullNumber":5`) || strings.Contains(told, `"title"`) || !strings.Contains(told, "update pull request alice/demo#5, from template report") {
 		t.Fatalf("the relay tells %q, and wants update_pull_request of pull request 5 with its body alone", told)
 	}
 	edit := map[string]any{"owner": "alice", "repo": "demo", "pullNumber": 5, "body": editedBody}
@@ -179,21 +250,20 @@ func TestThePullVerbsOpenAndUpdateThroughTheRelay(t *testing.T) {
 	}
 }
 
-// A pull write that names no head, base or title, an update that sets
-// nothing or an empty title, and a key the verb does not take are refused
-// before anything reaches GitHub.
+// A pull write that names no head or base, an update that names no number
+// above 0, a filled template without the title a pull request needs, and a
+// key the verb does not take are refused before anything reaches GitHub.
 func TestAPullWriteWithoutWhatItNeedsIsRefused(t *testing.T) {
 	t.Parallel()
 	srv := githubtest.NewServer(t)
-	_, ix := pulling(t, github.Options{Clock: &clock{now: nine}, Token: token(""), Cloud: notCloud}, fmt.Sprintf(`backend = "token", api = %q`, srv.URL))
+	_, ix := pulling(t, github.Options{Clock: &clock{now: nine}, Token: token(""), Cloud: notCloud}, fmt.Sprintf(`backend = "token", api = %q`, srv.URL), &acceptor{})
+	f := jsonOf(t, fillOf("report", "t", "d"))
 	for _, c := range []struct{ command, ask, want string }{
-		{"pull open", `{"owner": "owner", "repo": "repo", "base": "main", "title": "t", "body": "b"}`, "names the owner, the repository, its head, its base and a title"},
-		{"pull open", `{"owner": "owner", "repo": "repo", "head": "h", "base": "main", "title": " ", "body": "b"}`, "names the owner, the repository, its head, its base and a title"},
-		{"pull open", `{"owner": "owner", "repo": "repo", "head": "h", "base": "main", "title": "t", "labels": ["work"]}`, `unknown field "labels"`},
-		{"pull update", `{"owner": "owner", "repo": "repo", "number": 3}`, "a title or a body"},
-		{"pull update", `{"owner": "owner", "repo": "repo", "number": 0, "body": "b"}`, "a number above 0"},
-		{"pull update", `{"owner": "owner", "repo": "repo", "number": 3, "title": ""}`, "a pull request's title is never empty"},
-		{"pull update", `{"owner": "owner", "repo": "repo", "number": 3, "state": "closed"}`, `unknown field "state"`},
+		{"pull open", `{"owner": "owner", "repo": "repo", "base": "main", "filled": ` + f + `}`, "names the owner, the repository, its head and its base"},
+		{"pull open", `{"owner": "owner", "repo": "repo", "head": "h", "base": "main", "filled": ` + jsonOf(t, fillOf("report", "", "d")) + `}`, "has no title"},
+		{"pull open", `{"owner": "owner", "repo": "repo", "head": "h", "base": "main", "filled": ` + f + `, "labels": ["work"]}`, `unknown field "labels"`},
+		{"pull update", `{"owner": "owner", "repo": "repo", "number": 0, "filled": ` + f + `}`, "a number above 0"},
+		{"pull update", `{"owner": "owner", "repo": "repo", "number": 3, "filled": ` + f + `, "state": "closed"}`, `unknown field "state"`},
 	} {
 		if _, err := ix.Call(c.command, c.ask); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s %s answers %v, and wants %q", c.command, c.ask, err, c.want)

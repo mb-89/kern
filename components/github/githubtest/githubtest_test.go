@@ -224,7 +224,7 @@ func TestTheServerPagesItsListsWithETags(t *testing.T) {
 
 // puller is an application's delivery as it writes its pull request: it
 // opens one and updates its description through the verbs pull-create and
-// pull-update, and knows nothing else of the component that answers
+// pull-update from a filled template, a free title or body refused, and knows nothing else of the component that answers
 // (testdata/puller.expect.toml).
 var puller = index.Declare("puller", "Opens and updates a pull request.",
 	index.Request[map[string]any, map[string]any]("open", "Opens a pull request."),
@@ -233,7 +233,8 @@ var puller = index.Declare("puller", "Opens and updates a pull request.",
 
 // An application's reader of the pull request writes is met against
 // githubtest.Module: on the token the fake REST server opens pull request 3
-// and updates its body, through the relay the session's create_pull_request
+// from a filled template and updates its body, a free title or body is
+// refused on the token and through the relay and reaches it not at all, through the relay the session's create_pull_request
 // and update_pull_request answer them, and a wiring that loads the reader and
 // the module is complete.
 func TestAReaderOfThePullWritesIsMetAgainstTheModule(t *testing.T) {
@@ -243,8 +244,8 @@ func TestAReaderOfThePullWritesIsMetAgainstTheModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pool["github.pull-create"]) != 2 || len(pool["github.pull-update"]) != 2 {
-		t.Fatalf("the puller expects %d pull-create and %d pull-update, want two of each: on the token and through the relay", len(pool["github.pull-create"]), len(pool["github.pull-update"]))
+	if len(pool["github.pull-create"]) != 3 || len(pool["github.pull-update"]) != 4 {
+		t.Fatalf("the puller expects %d pull-create and %d pull-update, want three and four: each written on the token and through the relay, and a free title or body refused", len(pool["github.pull-create"]), len(pool["github.pull-update"]))
 	}
 	srv := githubtest.NewServer(t)
 	pending, err := srv.Module().MeetPending(pool)
