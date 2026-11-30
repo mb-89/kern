@@ -311,10 +311,15 @@ each step it stands in its outbox as the session's tool would (`kerntest.Module.
 the comment a write files. It answers the issue and pull lists as GitHub does, every page with its
 `Link` and ETag, the issues list holding the pull request too, and the open list's cheap check, so
 a reader of `open-list`, `issue-list`, `pull-list` and `github.open-lists` is met in the
-application's suite; the given `the open lists are read` reads them.
+application's suite; the given `the open lists are read` reads them. It opens pull request 3
+(`githubtest.NewPull`) and updates it or pull request 2, so a reader of `pull-create` and
+`pull-update` is met there too. Its given `the session answers the step` answers
+`create_pull_request` and `update_pull_request` as GitHub's MCP server does, with the pull
+request's link.
 An application meets its readers of the component's names against it, `githubtest.Module(t).Meet(pool)`,
 and loads it in its wiring's check (`kerntest.Check`, `kerntest.CheckShared`), so it never fakes the
-component; `githubtest.NewServer(t)` names what the server took (`Posted`), and
+component; `githubtest.NewServer(t)` names what the server took (`Posted`, a PATCH prefixed
+`PATCH`), and
 `githubtest.Reaching(api, ...)` is the module reaching another API, the hot test's GitHub.
 
 ## Tests
