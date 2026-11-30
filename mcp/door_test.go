@@ -34,6 +34,7 @@ type fakeCore struct {
 	statusErr  error
 	leases     []string // "take <id>" or "end <id>"
 	calls      []string
+	roots      [][]string // each write of the session's roots, in order
 	answers    map[string]host.CallAnswer
 	names      map[string]host.NameValue
 }
@@ -103,6 +104,23 @@ func (f *fakeCore) Lease(session string, end bool) error {
 	return nil
 }
 
+func (f *fakeCore) Roots(_ string, roots []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.running {
+		return errors.New("no core runs")
+	}
+	f.roots = append(f.roots, append([]string{}, roots...))
+	return nil
+}
+
+// written answers each write of the roots so far.
+func (f *fakeCore) written() [][]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([][]string{}, f.roots...)
+}
+
 func (f *fakeCore) Call(_ context.Context, command string, args []string) (host.CallAnswer, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -121,6 +139,9 @@ func (f *fakeCore) Get(_ context.Context, name string) (host.NameValue, error) {
 	}
 	return host.NameValue{Name: name, Error: "no name " + name}, nil
 }
+
+// The fake core takes the roots, as the real one does.
+var _ RootsCore = (*fakeCore)(nil)
 
 // stop ends the running core, as `se stop` does, its lease with it.
 func (f *fakeCore) stop() {
@@ -153,6 +174,11 @@ type client struct {
 	// meta is the _meta every request carries once discover named the
 	// protocol of 2026-07-28, which holds no session.
 	meta map[string]any
+	// roots are the root URIs the client answers roots/list with, and
+	// listed counts the door's roots/list requests (roots_test.go).
+	mu     sync.Mutex
+	roots  []string
+	listed int
 }
 
 func open(t *testing.T, o Options) *client {
@@ -187,14 +213,19 @@ func (c *client) ask(method string, params any) json.RawMessage {
 			c.t.Fatalf("%s: the door answered nothing: %v", method, err)
 		}
 		var m struct {
-			ID     *int            `json:"id"`
-			Result json.RawMessage `json:"result"`
-			Error  json.RawMessage `json:"error"`
+			ID     *json.RawMessage `json:"id"`
+			Method string           `json:"method"`
+			Result json.RawMessage  `json:"result"`
+			Error  json.RawMessage  `json:"error"`
 		}
 		if err := json.Unmarshal(line, &m); err != nil {
 			c.t.Fatalf("%s: the door wrote no JSON-RPC line: %q", method, line)
 		}
-		if m.ID == nil || *m.ID != c.id {
+		if m.Method == "roots/list" && m.ID != nil {
+			c.answerRoots(*m.ID)
+			continue
+		}
+		if m.Method != "" || m.ID == nil || string(*m.ID) != fmt.Sprint(c.id) {
 			continue // a notification
 		}
 		if m.Error != nil {
@@ -214,7 +245,13 @@ func (c *client) send(m any) {
 
 func (c *client) initialize() json.RawMessage {
 	c.t.Helper()
-	r := c.ask("initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{},
+	return c.initializeWith(map[string]any{})
+}
+
+// initializeWith is the legacy handshake with the client's capabilities.
+func (c *client) initializeWith(capabilities map[string]any) json.RawMessage {
+	c.t.Helper()
+	r := c.ask("initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": capabilities,
 		"clientInfo": map[string]any{"name": "fake", "version": "0"}})
 	c.send(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
 	return r

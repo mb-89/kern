@@ -346,6 +346,9 @@ func (c *Core) call(m *nats.Msg) {
 	case GuidanceSubject:
 		c.writeGuidance(m)
 		return
+	case RootsSubject:
+		c.writeRoots(m)
+		return
 	}
 	c.event()
 	name := bus.Word(strings.TrimPrefix(m.Subject, bus.Call))

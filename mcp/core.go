@@ -27,6 +27,15 @@ type Core interface {
 	Get(ctx context.Context, name string) (host.NameValue, error)
 }
 
+// RootsCore is a Core that also takes the client's roots: the door writes
+// them where its Core is one (Host is), and leaves them out where it is not.
+type RootsCore interface {
+	Core
+	// Roots writes the session's roots, absolute paths, to the name
+	// host.RootsName (host.RootsSubject), in place of its last ones.
+	Roots(session string, roots []string) error
+}
+
 // Host is the real core in the checkout at Root, started as `<Bin> serve`
 // with Args where none runs.
 type Host struct {
@@ -76,6 +85,22 @@ func (h Host) Lease(session string, end bool) error {
 		Error string `json:"error"`
 	}
 	if err := h.request(ctx, host.LeaseSubject, host.Lease{Session: session, End: end}, &got); err != nil {
+		return err
+	}
+	if got.Error != "" {
+		return fmt.Errorf("%s", got.Error)
+	}
+	return nil
+}
+
+func (h Host) Roots(session string, roots []string) error {
+	ctx, cancel := host.Within(context.Background(), host.Wall{}, leaseWait)
+	defer cancel()
+	if roots == nil {
+		roots = []string{}
+	}
+	var got host.RootsRecord
+	if err := h.request(ctx, host.RootsSubject, host.Roots{Session: session, Roots: roots}, &got); err != nil {
 		return err
 	}
 	if got.Error != "" {

@@ -44,6 +44,14 @@ bare run with `cli.Bare`, and the help renders them all.
   "digest"}]}`, clears the record first where asked (a compaction), then sets each note's digest,
   and answers the record; a write for a session that holds no lease is refused. The record ends
   with the session's lease, and a wiring whose instance writes the family does not serve.
+- **The roots.** The core holds, per session, the folders the session's MCP client opened, as the
+  MCP door asks them ([The MCP door](mcp.md#the-mcp-door)), so a component finds work in each of
+  them. It is the name `mcp/roots` (`host.RootsName`), which the core alone writes: `get` reads
+  every leased session's roots as one list of absolute paths, sorted and once each, empty while
+  none stands. `call.core.roots`, `{"session_id": <id>, "roots": [<absolute path>]}`, takes the
+  place of the session's last roots and answers the name's paths; a write for a session that holds
+  no lease, or of a root that is no absolute path, is refused. A session's roots end with its
+  lease, and a wiring whose instance writes the name does not serve.
 - **Placements.** A wiring instance with `command = [...]` runs in a process of its own, started
   with `CORE_BUS`, `CORE_USER` and `CORE_TOKEN`; it commits on `commit.<i>` and the core checks
   each write against the component's declaration. A Go component placed out of process may
