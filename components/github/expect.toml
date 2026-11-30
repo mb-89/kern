@@ -77,6 +77,16 @@ verb = "issue-comment"
 writes = true
 
 [[claim]]
+name = "github.pull-create"
+verb = "pull-create"
+writes = true
+
+[[claim]]
+name = "github.pull-update"
+verb = "pull-update"
+writes = true
+
+[[claim]]
 name = "github.step"
 verb = "step"
 writes = true

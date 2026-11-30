@@ -221,3 +221,94 @@ func TestTheServerPagesItsListsWithETags(t *testing.T) {
 		t.Fatalf("a list filter the fake does not answer: %d, want 404", code)
 	}
 }
+
+// puller is an application's delivery as it writes its pull request: it
+// opens one and updates its description through the verbs pull-create and
+// pull-update, and knows nothing else of the component that answers
+// (testdata/puller.expect.toml).
+var puller = index.Declare("puller", "Opens and updates a pull request.",
+	index.Request[map[string]any, map[string]any]("open", "Opens a pull request."),
+	index.Request[map[string]any, map[string]any]("update", "Updates a pull request."),
+)
+
+// An application's reader of the pull request writes is met against
+// githubtest.Module: on the token the fake REST server opens pull request 3
+// and updates its body, through the relay the session's create_pull_request
+// and update_pull_request answer them, and a wiring that loads the reader and
+// the module is complete.
+func TestAReaderOfThePullWritesIsMetAgainstTheModule(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join("testdata", "puller.expect.toml")
+	pool, err := kerntest.ReadPoolSince(nil, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pool["github.pull-create"]) != 2 || len(pool["github.pull-update"]) != 2 {
+		t.Fatalf("the puller expects %d pull-create and %d pull-update, want two of each: on the token and through the relay", len(pool["github.pull-create"]), len(pool["github.pull-update"]))
+	}
+	srv := githubtest.NewServer(t)
+	pending, err := srv.Module().MeetPending(pool)
+	if err != nil || len(pending) > 0 {
+		t.Fatalf("the module meets the puller's expectations: %v, pending %v", err, pending)
+	}
+	got := srv.Posted()
+	want := []string{
+		`/repos/owner/repo/pulls {"base":"main","body":"a field report","head":"a-branch","title":"a pull request"}`,
+		`PATCH /repos/owner/repo/pulls/3 {"body":"the field report again"}`,
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("meeting the pull writes sent the fake REST server %q, want %q: the relay's writes reach it not at all", got, want)
+	}
+
+	w, err := index.ParseWiring([]byte(`
+[instances.github]
+component = "github"
+
+[instances.puller]
+component = "puller"
+
+[wires]
+"github.second" = "built-in"
+"puller.open" = "github.pull-create"
+"puller.update" = "github.pull-update"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := kerntest.Check(w, kerntest.Module{Component: puller, File: file}, githubtest.Module(t)); err != nil {
+		t.Fatalf("a wiring that loads the puller and the module: %v", err)
+	}
+}
+
+// The fake REST server opens a pull request only with a title, a head and a
+// base, and updates only pull requests it holds.
+func TestTheServerOpensAndUpdatesPullRequests(t *testing.T) {
+	t.Parallel()
+	srv := githubtest.NewServer(t)
+	send := func(method, path, body string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(data)
+	}
+	if code, body := send(http.MethodPost, "/repos/owner/repo/pulls", `{"title": "t", "head": "h", "base": "main", "body": "b"}`); code != http.StatusCreated || !strings.Contains(body, `"number":3`) || !strings.Contains(body, `"html_url":"https://github.com/owner/repo/pull/3"`) {
+		t.Fatalf("opening a pull request: %d %s", code, body)
+	}
+	if code, _ := send(http.MethodPost, "/repos/owner/repo/pulls", `{"title": "t", "base": "main"}`); code != http.StatusNotFound {
+		t.Fatalf("a pull request without a head: %d, want refused", code)
+	}
+	if code, body := send(http.MethodPatch, "/repos/owner/repo/pulls/2", `{"body": "new"}`); code != http.StatusOK || !strings.Contains(body, `"body":"new"`) || !strings.Contains(body, `"title":"a pull request"`) {
+		t.Fatalf("updating pull request 2: %d %s", code, body)
+	}
+	if code, _ := send(http.MethodPatch, "/repos/owner/repo/pulls/9", `{"body": "new"}`); code != http.StatusNotFound {
+		t.Fatalf("updating a pull request the server does not hold: %d, want 404", code)
+	}
+}

@@ -272,6 +272,7 @@ func New(o Options) *GitHub {
 		}),
 	}
 	parts = append(parts, g.writeParts()...)
+	parts = append(parts, g.pullParts()...)
 	for _, k := range kinds {
 		k := k
 		parts = append(parts, index.Verb(k.verb, "Reads "+k.help+": answers its snapshot and writes it to "+k.port+".", func(_ context.Context, r Ref) (Snapshot, error) {

@@ -231,7 +231,7 @@ component = "filer"
 	f.mu.Lock()
 	hot := f.posted[len(posted):]
 	f.mu.Unlock()
-	for _, name := range []string{"github.issue-create", "github.issue-comment", "github.step"} {
+	for _, name := range []string{"github.issue-create", "github.issue-comment", "github.pull-create", "github.pull-update", "github.step"} {
 		if _, ok := byName[name]; ok || len(hot) > 0 {
 			t.Fatalf("the hot run met the write %s: posted %q", name, hot)
 		}
