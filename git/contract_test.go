@@ -832,3 +832,69 @@ func TestDiffOfARangeFindsRenamesAsGitDoes(t *testing.T) {
 		}
 	})
 }
+
+// HEAD's branch and the checkout's top are named as git names them, from the
+// root and from a folder: branch --show-current (nothing where HEAD is
+// detached), rev-parse --abbrev-ref HEAD (HEAD where detached), symbolic-ref
+// HEAD read (refused where detached, quietly with -q) and written, and
+// rev-parse --show-toplevel (the root, absolute, slash-separated; refused in
+// a bare repository).
+func TestHeadsBranchAndTheTopAreNamedAsGitNamesThem(t *testing.T) {
+	contract(t, func(t *testing.T, d door) {
+		root := d.project(map[string]string{"app/lib/a.go": "package lib\n"})
+		refused := func(dir string, code int, args ...string) {
+			t.Helper()
+			out, err := d.run(dir, nil, args...)
+			var r *git.Error
+			if !errors.As(err, &r) || r.Code != code {
+				t.Errorf("%v in %s answers %q, %v; want exit code %d", args, dir, out, err, code)
+			}
+			if code == 1 && strings.TrimSpace(out+r.Stderr) != "" {
+				t.Errorf("%v in %s says %q, want nothing", args, dir, out+r.Stderr)
+			}
+		}
+		answers := func(dir, want string, args ...string) {
+			t.Helper()
+			if got := d.must(dir, args...); got != want {
+				t.Errorf("%v in %s answers %q, want %q", args, dir, got, want)
+			}
+		}
+		nested := filepath.Join(root, "app", "lib")
+		for _, dir := range []string{root, nested} {
+			answers(dir, "main\n", "branch", "--show-current")
+			answers(dir, "main\n", "rev-parse", "--abbrev-ref", "HEAD")
+			answers(dir, "refs/heads/main\n", "symbolic-ref", "HEAD")
+			answers(dir, "main\n", "symbolic-ref", "--short", "HEAD")
+			top := d.must(dir, "rev-parse", "--show-toplevel")
+			if !strings.HasSuffix(top, "\n") || strings.Contains(top, `\`) || !filepath.IsAbs(filepath.FromSlash(strings.TrimSpace(top))) ||
+				!samePath(strings.TrimSpace(top), root) {
+				t.Errorf("rev-parse --show-toplevel in %s answers %q, want %s", dir, top, root)
+			}
+		}
+		d.must(root, "update-ref", "refs/heads/feat", "HEAD")
+		d.must(root, "symbolic-ref", "HEAD", "refs/heads/feat")
+		answers(nested, "feat\n", "branch", "--show-current")
+		answers(nested, "feat\n", "rev-parse", "--abbrev-ref", "HEAD")
+		answers(root, "refs/heads/feat\n", "symbolic-ref", "HEAD")
+		refused(root, 128, "symbolic-ref", "HEAD", "feat")
+
+		d.must(root, "checkout", "-q", "--detach", "main")
+		for _, dir := range []string{root, nested} {
+			answers(dir, "", "branch", "--show-current")
+			answers(dir, "HEAD\n", "rev-parse", "--abbrev-ref", "HEAD")
+			refused(dir, 128, "symbolic-ref", "HEAD")
+			refused(dir, 1, "symbolic-ref", "-q", "HEAD")
+		}
+
+		fresh := t.TempDir()
+		d.must(fresh, "init", "-q", "-b", "fresh")
+		answers(fresh, "fresh\n", "branch", "--show-current")
+		answers(fresh, "refs/heads/fresh\n", "symbolic-ref", "HEAD")
+		refused(fresh, 128, "rev-parse", "--abbrev-ref", "HEAD") // a branch with no commit yet names no revision
+
+		bare := t.TempDir()
+		d.must(bare, "init", "-q", "--bare", "-b", "main")
+		refused(bare, 128, "rev-parse", "--show-toplevel")
+		refused(t.TempDir(), 128, "rev-parse", "--show-toplevel")
+	})
+}

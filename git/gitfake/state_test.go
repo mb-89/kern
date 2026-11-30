@@ -173,7 +173,8 @@ func TestTheVariableNamesTheBackend(t *testing.T) {
 // ls-tree and show through the backend SE_GIT_DOOR=fake:<state file> names:
 // a merge reaches both its parents, two merges of the same pair have the
 // newer of the two as their base, histories without a common commit have
-// none, and a linked worktree's --git-common-dir is its repository's .git.
+// none, a linked worktree's --git-common-dir is its repository's .git, and
+// each names its own top and HEAD's branch, a HEAD symbolic-ref sets kept.
 func TestAStateFilesMergesAnswerTheReads(t *testing.T) {
 	folder := t.TempDir()
 	for _, dir := range []string{"repo", "wt"} {
@@ -250,6 +251,12 @@ func TestAStateFilesMergesAnswerTheReads(t *testing.T) {
 		{"repo", []string{"ls-tree", "-r", "--name-only", "main"}, "a.txt\nx.txt\ny.txt\n", 0},
 		{"repo", []string{"show", "main:y.txt"}, "y\n", 0},
 		{"wt", []string{"merge-base", "--is-ancestor", "x", "HEAD"}, "", 1},
+		{"wt", []string{"branch", "--show-current"}, "side\n", 0}, // a linked worktree's own HEAD
+		{"wt", []string{"rev-parse", "--abbrev-ref", "HEAD"}, "side\n", 0},
+		{"wt", []string{"symbolic-ref", "HEAD"}, "refs/heads/side\n", 0},
+		{"repo", []string{"symbolic-ref", "HEAD", "refs/heads/x"}, "", 0}, // kept in the state file
+		{"repo", []string{"branch", "--show-current"}, "x\n", 0},
+		{"wt", []string{"branch", "--show-current"}, "side\n", 0},
 	}
 	for _, c := range cases {
 		if out, code := run(c.dir, c.args...); out != c.out || code != c.code {
@@ -257,7 +264,11 @@ func TestAStateFilesMergesAnswerTheReads(t *testing.T) {
 		}
 	}
 	for _, dir := range []string{"repo", "wt"} {
-		out, _ := run(dir, "rev-parse", "--git-common-dir")
+		out, _ := run(dir, "rev-parse", "--show-toplevel")
+		if got, want := filepath.FromSlash(strings.TrimSpace(out)), filepath.Join(canonical(t, folder), dir); got != want {
+			t.Errorf("rev-parse --show-toplevel in %s answers %q, want %q", dir, got, want)
+		}
+		out, _ = run(dir, "rev-parse", "--git-common-dir")
 		if got, want := filepath.FromSlash(strings.TrimSpace(out)), filepath.Join(canonical(t, folder), "repo", ".git"); got != want {
 			t.Errorf("rev-parse --git-common-dir in %s answers %q, want %q", dir, got, want)
 		}
