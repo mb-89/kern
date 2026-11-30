@@ -122,8 +122,9 @@ type listerIn struct {
 
 // An application's reader of the open lists is met against githubtest.Module:
 // the cheap check and every page of the open issue and pull lists answer
-// issue 1 alone and pull request 2 alone, so no expectation of the three
-// verbs stays pending.
+// issue 1 alone and pull request 2 alone, the family open-lists holds them
+// once they are read, and a wiring that loads the reader and the module is
+// complete, so no expectation of the three verbs stays pending.
 func TestAReaderOfTheOpenListsIsMetAgainstTheModule(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join("testdata", "lister.expect.toml")
@@ -131,7 +132,7 @@ func TestAReaderOfTheOpenListsIsMetAgainstTheModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"github.open-list", "github.issue-list", "github.pull-list"} {
+	for _, name := range []string{"github.open-list", "github.issue-list", "github.pull-list", "github.open-lists"} {
 		if len(pool[name]) == 0 {
 			t.Fatalf("the lister expects nothing of %s", name)
 		}
@@ -139,6 +140,29 @@ func TestAReaderOfTheOpenListsIsMetAgainstTheModule(t *testing.T) {
 	pending, err := githubtest.Module(t).MeetPending(pool)
 	if err != nil || len(pending) > 0 {
 		t.Fatalf("the module meets the lister's expectations: %v, pending %v", err, pending)
+	}
+
+	w, err := index.ParseWiring([]byte(`
+[instances.github]
+component = "github"
+
+[instances.lister]
+component = "lister"
+
+[wires]
+"github.second" = "built-in"
+"github.open-lists" = "github/open-lists/<key>"
+"lister.opens" = "github/open-lists/<key>"
+"lister.open" = "github.open-list"
+"lister.issues" = "github.issue-list"
+"lister.pulls" = "github.pull-list"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := kerntest.Module{Component: lister, File: file}
+	if err := kerntest.Check(w, reader, githubtest.Module(t)); err != nil {
+		t.Fatalf("a wiring that loads the lister and the module: %v", err)
 	}
 }
 

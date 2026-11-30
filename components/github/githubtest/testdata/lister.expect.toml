@@ -1,5 +1,6 @@
 # What a lister's tests expect of the open lists it relies on (docs/tests.md "Expectations"): an
-# application's reader of the verbs open-list, issue-list and pull-list, met against githubtest's fake REST server, which holds the placeholder
+# application's reader of the verbs open-list, issue-list and pull-list and of the family
+# github.open-lists, met against githubtest's fake REST server, which holds the placeholder
 # repository owner/repo with one open issue, 1, and one open pull request, 2. It lies in testdata,
 # out of the checkout's pool, so the hot test never meets it against a real home's open lists.
 
@@ -27,3 +28,11 @@ request = "open"
 ask = { owner = "owner", repo = "repo" }
 answer = { repo = "owner/repo", read = "2026-11-22T09:00:00Z", checked = "2026-11-22T09:00:00Z", issues = [{ number = 1 }], pulls = [{ number = 2 }] }
 exact = ["ask", "answer.repo", "answer.issues[].number", "answer.pulls[].number"]
+
+# Once the open lists are read, the open-lists name holds them at owner.repo.
+[[expect]]
+name = "github.open-lists"
+port = "opens"
+given = "the open lists are read"
+value = { "owner.repo" = { repo = "owner/repo", read = "2026-11-22T09:00:00Z", issues = [{ number = 1 }], pulls = [{ number = 2 }] } }
+exact = ["value.owner.repo.repo", "value.owner.repo.issues[].number", "value.owner.repo.pulls[].number"]

@@ -207,7 +207,7 @@ func Module(t testing.TB) kerntest.Module {
 
 // Reaching is the component's claimer module as it reaches the REST API api
 // with tok, its clock's time now: the given "issue 1 is read" reads issue 1
-// of owner/repo there. Its hot test reaches GitHub itself so, and skips the
+// of owner/repo there, and "the open lists are read" its open lists. Its hot test reaches GitHub itself so, and skips the
 // verbs that write.
 func Reaching(api string, tok func() (string, error), owner, repo string, now func() time.Time) kerntest.Module {
 	return kerntest.Module{Component: github.Component.Component, File: expectFile(),
@@ -232,6 +232,10 @@ func Reaching(api string, tok func() (string, error), owner, repo string, now fu
 			},
 			"the comments of issue 1 are read": func(f *kerntest.Fake) error {
 				_, err := f.BeginServe("comment-list", github.Ref{Owner: owner, Repo: repo, Number: 1}).Wait()
+				return err
+			},
+			"the open lists are read": func(f *kerntest.Fake) error {
+				_, err := f.BeginServe("open-list", github.OpenRef{Owner: owner, Repo: repo}).Wait()
 				return err
 			},
 		},
