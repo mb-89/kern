@@ -138,7 +138,7 @@ func (f *Fake) Run(_ context.Context, c git.Command) (string, error) {
 		"diff": f.diff, "ls-files": f.lsFiles, "for-each-ref": f.forEachRef, "remote": f.remote,
 		"archive": f.archive, "clone": f.clone, "checkout": f.checkout,
 		"merge-base": f.mergeBaseCommand, "ls-tree": f.lsTree, "show": f.show,
-		"fetch": f.fetch, "merge": f.merge, "push": f.push,
+		"fetch": f.fetch, "merge": f.merge, "push": f.push, "branch": f.branch,
 	}
 	handler, ok := commands[args[0]]
 	if !ok {
@@ -602,30 +602,97 @@ func (f *Fake) updateRef(c call) (string, *refusal) {
 	return "", nil
 }
 
-// symbolic-ref: `symbolic-ref <ref> <target>`.
+// symbolic-ref: `symbolic-ref [-q] [--short] <ref>` names the ref <ref>
+// points at (HEAD's branch; refused where HEAD is detached, quietly with
+// -q), `symbolic-ref <ref> <target>` points <ref> at <target> (HEAD only
+// at a ref under refs/).
 func (f *Fake) symbolicRef(c call) (string, *refusal) {
 	r, bad := f.find(c.dir)
 	if bad != nil {
 		return "", bad
 	}
-	if len(c.args) != 2 {
-		return "", refuse(129, "fake git: symbolic-ref takes a ref and its target")
+	quiet, short := false, false
+	var plain []string
+	for _, a := range c.args {
+		switch {
+		case a == "-q" || a == "--quiet":
+			quiet = true
+		case a == "--short":
+			short = true
+		case strings.HasPrefix(a, "-"):
+			return "", refuse(129, "fake git: symbolic-ref has no %s", a)
+		default:
+			plain = append(plain, a)
+		}
 	}
-	delete(r.refs, c.args[0])
-	r.sym[c.args[0]] = c.args[1]
-	return "", nil
+	switch {
+	case len(plain) == 1:
+		target, ok := r.sym[plain[0]]
+		if plain[0] == "HEAD" {
+			target, ok = r.head, !r.detached()
+		}
+		if !ok {
+			if quiet {
+				return "", refuse(1, "")
+			}
+			return "", refuse(128, "fatal: ref %s is not a symbolic ref", plain[0])
+		}
+		if short {
+			target = shortRef(target)
+		}
+		return target + "\n", nil
+	case len(plain) == 2 && !quiet && !short:
+		if plain[0] == "HEAD" {
+			if !strings.HasPrefix(plain[1], "refs/") {
+				return "", refuse(128, "fatal: Refusing to point HEAD outside of refs/")
+			}
+			r.head = plain[1]
+			return "", nil
+		}
+		delete(r.refs, plain[0])
+		r.sym[plain[0]] = plain[1]
+		return "", nil
+	}
+	return "", refuse(129, "fake git: symbolic-ref takes a ref and an optional target")
 }
 
-// rev-parse: `--show-prefix`, `--git-common-dir` (the repository's .git,
-// absolute), or the commit of each revision, its tree with ^{tree}, `-q
-// --verify` failing quietly for a missing one.
+// shortRef answers a full ref name as git shortens it: refs/heads/main is main.
+func shortRef(full string) string {
+	for _, prefix := range []string{"refs/heads/", "refs/tags/", "refs/remotes/", "refs/"} {
+		if strings.HasPrefix(full, prefix) {
+			return strings.TrimPrefix(full, prefix)
+		}
+	}
+	return full
+}
+
+// branch: `branch --show-current`, HEAD's branch, nothing where HEAD is detached.
+func (f *Fake) branch(c call) (string, *refusal) {
+	r, bad := f.find(c.dir)
+	if bad != nil {
+		return "", bad
+	}
+	if len(c.args) != 1 || c.args[0] != "--show-current" {
+		return "", refuse(129, "fake git: branch answers only --show-current")
+	}
+	if r.detached() {
+		return "", nil
+	}
+	return strings.TrimPrefix(r.head, "refs/heads/") + "\n", nil
+}
+
+// rev-parse: `--show-prefix`, `--show-toplevel` (the working tree's root,
+// absolute, slash-separated), `--git-common-dir` (the repository's .git,
+// absolute), or the commit of each revision, its tree with ^{tree}, its
+// short ref name after `--abbrev-ref` (HEAD where detached), `-q --verify`
+// failing quietly for a missing one.
 func (f *Fake) revParse(c call) (string, *refusal) {
 	r, bad := f.find(c.dir)
 	if bad != nil {
 		return "", bad
 	}
 	var out strings.Builder
-	quiet := false
+	quiet, abbrev := false, false
 	for _, a := range c.args {
 		switch a {
 		case "--show-prefix":
@@ -633,6 +700,11 @@ func (f *Fake) revParse(c call) (string, *refusal) {
 				out.WriteString(p + "/")
 			}
 			out.WriteString("\n")
+		case "--show-toplevel":
+			if r.bare {
+				return "", refuse(128, "fatal: this operation must be run in a work tree")
+			}
+			out.WriteString(filepath.ToSlash(r.root) + "\n")
 		case "--git-common-dir":
 			common := r.root
 			if r.common != "" {
@@ -643,6 +715,8 @@ func (f *Fake) revParse(c call) (string, *refusal) {
 			out.WriteString("false\n")
 		case "-q", "--quiet":
 			quiet = true
+		case "--abbrev-ref":
+			abbrev = true
 		case "--verify":
 		default:
 			id, ok := f.resolveTree(r, a)
@@ -650,15 +724,40 @@ func (f *Fake) revParse(c call) (string, *refusal) {
 				if quiet {
 					return "", refuse(1, "")
 				}
+				if abbrev {
+					return "", refuse(128, "fatal: ambiguous argument '%s': unknown revision or path not in the working tree.", a)
+				}
 				return "", refuse(128, "fatal: Needed a single revision")
 			}
-			if strings.HasSuffix(a, "^{tree}") {
+			switch {
+			case strings.HasSuffix(a, "^{tree}"):
 				id = treeID(f.commits[id].tree, "")
+			case abbrev:
+				id = f.abbrevRef(r, a)
 			}
 			out.WriteString(id + "\n")
 		}
 	}
 	return out.String(), nil
+}
+
+// abbrevRef answers rev, which resolves, as --abbrev-ref names it: HEAD by
+// its branch (HEAD itself where detached), a ref by its short name, a commit
+// id as it is.
+func (f *Fake) abbrevRef(r *repository, rev string) string {
+	name := rev
+	if rev == "HEAD" {
+		if r.detached() {
+			return "HEAD"
+		}
+		name = r.head
+	}
+	for _, full := range []string{name, "refs/" + name, "refs/tags/" + name, "refs/heads/" + name, "refs/remotes/" + name} {
+		if _, ok := r.ref(full); ok {
+			return shortRef(full)
+		}
+	}
+	return rev
 }
 
 // diff: of two commits (diffCommits, reads.go), or `diff --name-only
