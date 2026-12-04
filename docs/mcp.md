@@ -7,6 +7,8 @@
 stdio servers as a session starts and drops one that is slow to answer, so the door never waits on
 the core to answer its handshake and `tools/list`. It speaks both handshakes: `server/discover` of
 the MCP spec of 2026-07-28, and the legacy `initialize` of a host that knows only an older one.
+A repeated `initialize` on the same connection returns the first result and keeps the original
+client capabilities; the session remains usable.
 A host runs it as `<name> mcp --root <checkout>`, the binary on its PATH or reached through a
 launcher, since its working directory need not be the checkout.
 

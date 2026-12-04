@@ -370,6 +370,48 @@ func options(core Core, c index.Catalog) Options {
 		Session: "s1", Greeting: []string{"desk/due", "desk list", "absent/name"}, StartWait: 300 * time.Millisecond, Renew: time.Hour}
 }
 
+func TestRepeatedInitializeKeepsSessionUsable(t *testing.T) {
+	c := open(t, options(&fakeCore{standAfter: -1}, catalog(t)))
+	first := c.initialize()
+	again := c.ask("initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{},
+		"clientInfo": map[string]any{"name": "fake", "version": "0"}})
+	if string(first) != string(again) {
+		t.Fatalf("repeated initialize answers %s, want %s", again, first)
+	}
+	changed := c.ask("initialize", map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{"roots": map[string]any{"listChanged": true}},
+		"clientInfo": map[string]any{"name": "other", "version": "1"}})
+	if string(first) != string(changed) {
+		t.Fatalf("initialize with changed parameters answers %s, want the original %s", changed, first)
+	}
+	var list listed
+	if err := json.Unmarshal(c.ask("tools/list", map[string]any{}), &list); err != nil || len(list.Tools) == 0 {
+		t.Fatalf("tools/list after repeated initialize: %+v (%v)", list, err)
+	}
+	if result := c.call("status", map[string]any{}); result.IsError || len(result.Content) == 0 {
+		t.Fatalf("status after repeated initialize: %+v", result)
+	}
+	c.hangUp()
+}
+
+func TestInitializeResultsBelongToTheirSessions(t *testing.T) {
+	first := open(t, options(&fakeCore{standAfter: -1}, catalog(t)))
+	secondOptions := options(&fakeCore{standAfter: -1}, catalog(t))
+	secondOptions.App = "other"
+	second := open(t, secondOptions)
+	firstResult := first.initialize()
+	secondResult := second.initialize()
+	if string(firstResult) == string(secondResult) {
+		t.Fatalf("distinct sessions answered the same initialize result: %s", firstResult)
+	}
+	again := first.ask("initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{},
+		"clientInfo": map[string]any{"name": "fake", "version": "0"}})
+	if string(again) != string(firstResult) {
+		t.Fatalf("first session answers %s after another initializes, want %s", again, firstResult)
+	}
+	first.hangUp()
+	second.hangUp()
+}
+
 // initialize and tools/list answer while the core never stands: from the
 // catalog, without waiting on it.
 func TestInitializeAndListAnswerWhileTheCoreStarts(t *testing.T) {

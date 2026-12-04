@@ -74,3 +74,10 @@ SE's `docs/go-core.md`, "The core's repository":
 >
 > **What stays in an application:** every component that knows its domain. SE's work issues,
 > field reports, fleet check, retro and review stay in SE.
+
+## Learnings
+
+- On a host where `go` is on PATH but `gofmt` is not, run the formatter from `go env GOROOT`'s
+  `bin` directory; do not assume both commands are on PATH.
+- Check that cgo and a C compiler are available before selecting Go's race detector; `go test
+  -race` cannot run with cgo disabled.

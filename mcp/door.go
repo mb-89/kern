@@ -173,6 +173,27 @@ func (d *door) server() (*sdk.Server, error) {
 		RootsListChangedHandler: func(_ context.Context, req *sdk.RootsListChangedRequest) { go d.askRoots(req.Session) },
 		Instructions:            fmt.Sprintf("%s's core in %s, its read-only commands as tools, and its writing commands as the tools named <instance>_write. A tool that answers %q waits for the core's start: call it again in a few seconds.", o.App, o.Root, Starting),
 	})
+	var initMu sync.Mutex
+	var initialized *sdk.InitializeResult
+	s.AddReceivingMiddleware(func(next sdk.MethodHandler) sdk.MethodHandler {
+		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+			params, isInitialize := req.GetParams().(*sdk.InitializeParams)
+			if method != "initialize" || !isInitialize || params == nil {
+				return next(ctx, method, req)
+			}
+			initMu.Lock()
+			defer initMu.Unlock()
+			if initialized == nil {
+				result, err := next(ctx, method, req)
+				if err != nil {
+					return nil, err
+				}
+				initialized = result.(*sdk.InitializeResult)
+			}
+			answer := *initialized
+			return &answer, nil
+		}
+	})
 	err := o.CatalogErr
 	var tools []Tool
 	if err == nil {
