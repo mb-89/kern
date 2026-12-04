@@ -81,3 +81,7 @@ SE's `docs/go-core.md`, "The core's repository":
   `bin` directory; do not assume both commands are on PATH.
 - Check that cgo and a C compiler are available before selecting Go's race detector; `go test
   -race` cannot run with cgo disabled.
+- Ignoring a tracked lock file does not untrack it: remove it from the index and add its ignore
+  rule in the same change.
+- In PowerShell, quote Git revision selectors containing braces, such as `HEAD^{tree}`, so Git
+  receives the selector unchanged.
