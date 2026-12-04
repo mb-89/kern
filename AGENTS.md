@@ -85,3 +85,7 @@ SE's `docs/go-core.md`, "The core's repository":
   rule in the same change.
 - In PowerShell, quote Git revision selectors containing braces, such as `HEAD^{tree}`, so Git
   receives the selector unchanged.
+- Where the system's Python command is unavailable, use `uv run --no-project python`; do not rely
+  on the app-execution alias.
+- A release configuration changed for a release needs the applicable `software` template marker
+  before SE's push gate checks it.
